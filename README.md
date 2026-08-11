@@ -1,110 +1,37 @@
-Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
-"From data intelligence emerges."
+# AirymaxRT — 极境智能体运行底座平台
 
-# AirymaxAgentRT 文档中心
-> **文档定位**：AirymaxAgentRT 文档中心\
-> **最后更新**：2026-07-11
+> **定位**：AI Agent Runtime Platform Engineering（AI Agent 运行时平台工程）
+> **类比**：K8s 之于容器编排 = AirymaxRT 之于 Agent 编排
+> **版本**：0.1.1
 
----
+## 概述
 
-## 📚 文档导航
+AirymaxRT（agentrt）是 Airymax 智能体运行底座：将"理解用户意图"与"驱动 Agent 干活"的产品闭环纳入运行时，提供从认知规划到执行治理的一体化平台能力。机制在平台内实现，策略由产品层注入（机制/策略框架化）。
 
-AirymaxAgentRT（极境智能体运行底座平台工程）是用户态 AI Agent 运行时，定位为**微核心**（micro-core）。本文档中心覆盖 agentrt 的需求规格、系统架构、模块设计、对外接口和应用开发。
+## 核心能力
 
-> **工程标准**: agentrt 与 agentrt-linux 共用一套工程标准，物理宿主在 [`docs/AirymaxOS/50-engineering-standards/`](../AirymaxOS/50-engineering-standards/)，通过符号链接 `50-engineering-standards` 引用。
+- **蓝图调度（Roadmap Sched）**：三级图纸调度前置层——L1 状态记忆（零 Token）→ L2 语义缓存（低 Token）→ L3 全量认知规划（GCCP + GRAD，不可替换主链）
+- **任务大厅（Work Hall）**：作战指挥中心——认知层发布任务命令、执行层领取、产物回传 + 复核/终裁；全流程可见性文件模型
+- **执行增强**：异步可中断、产物验证、失败分级、分级重试、多方案权衡、执行中图纸复核回路
+- **统一治理**：全局 Token 预算 + 资源感知并发调度（并行不设硬编码上限，类 K8s 调度语义）
+- **工作区隔离**：沙箱工作目录，DAG 并行分支独立操作、产物合并与冲突检测
+- **嵌套委派**：执行体遇复杂子任务委派子执行体（CAID 结构化委派，子图纸任务单 + JSON 交付）
+- **闭环自进化**：执行结果经验证与复核回灌缓存，经验随执行反馈持续累积
 
----
+## 设计原则
 
-## 📖 文档目录
+- GCCP（事实确认）与 GRAD（逻辑确认）作为主链**不可替换**
+- 渐进式降级：L1 → L2 → L3，执行增强逐项可配置
+- 纯 C 核心，无外部运行时依赖
+- 控制论闭环：没有观测就没有控制（全流程可观测 + 反馈执行）
 
-### 1️⃣ 需求规格（00-requirements）
+## 文档索引
 
-agentrt 的功能需求、非功能需求与业务约束：
+| 文档 | 说明 |
+|:---|:---|
+| [蓝图调度与执行增强设计](10-architecture/01-roadmap-sched-and-execution-design.md) | 三级图纸调度 + 六项执行改进 + 决策体系（A-H） |
 
-- [**需求规格总览**](00-requirements/) — agentrt 功能/非功能/业务需求
+## 相关体系
 
-### 2️⃣ 系统架构（10-architecture）
-
-agentrt 的设计哲学、架构原则与核心组件设计：
-
-- [**架构原则**](10-architecture/) — 五维正交 24 原则、微核心架构设计
-- [**CoreLoopThree**](10-architecture/) — 认知→执行→记忆三阶段循环
-- [**GCCP 目标完备确认**](10-architecture/07-gccp.md) — 用户意图完备确认协议（五问模型）
-- [**工作大厅 (Work Hall)**](10-architecture/08-work-hall.md) — 任务图注册/状态看板/取消
-- [**MemoryRovol**](10-architecture/) — L1→L2→L3→L4 四层记忆卷载
-- [**IPC 通信**](10-architecture/) — 进程间通信架构
-- [**Syscall 架构**](10-architecture/) — 用户态/内核态统一接口
-
-### 3️⃣ 模块设计（20-modules）
-
-agentrt 各子模块的设计文档（atoms / commons / cupolas / daemons / gateway / heapstore / protocols）：
-
-- [**模块设计总览**](20-modules/) — 7 个子仓模块的"是什么"概览
-
-### 4️⃣ 对外接口（30-interfaces）
-
-agentrt 的 UAPI、ABI、SDK 公共接口设计：
-
-- [**接口设计总览**](30-interfaces/) — 系统调用、IPC 协议、RPC API、服务发现
-- [**IPC 协议**](30-interfaces/) — 128B 消息头、payload 类型、请求-响应/发布-订阅
-- [**RPC API**](30-interfaces/07-rpc-api/) — JSON-RPC 2.0 接口规范
-- [**服务发现**](30-interfaces/) — 服务注册与发现机制
-
-### 5️⃣ 工程标准（50-engineering-standards，共享）
-
-agentrt 与 agentrt-linux 共用的工程标准规范（符号链接至 AirymaxOS）：
-
-- [**工程标准手册**](50-engineering-standards/00-engineering-standards-handbook.md) — 总览与导航
-- [**编码风格**](50-engineering-standards/10-coding-style/) — C/C++/Rust/Go/Python/JS 编码规范
-- [**跨项目代码共享**](50-engineering-standards/120-cross-project-code-sharing.md) — IRON-9 v2 [SC] 共享契约层
-- [**合规检查**](50-engineering-standards/05-development-process.md) — 17 项检查规则（Part III 合规检查清单）
-
-### 6️⃣ 应用开发（140-application-development）
-
-Agent 开发者指南、SDK、CLI 工具与部署：
-
-- [**SDK 开发**](140-application-development/) — Python/Go/Rust/TypeScript 多语言 SDK
-- [**Agent 开发**](140-application-development/) — Agent 创建与开发工作流
-- [**CLI 工具**](140-application-development/) — 统一 CLI 命令参考
-- [**部署指南**](140-application-development/) — 生产部署最佳实践
-
----
-
-## 🏗️ 目录结构
-
-```
-docs/AirymaxRT/
-├── README.md                          本文件
-├── TERMINOLOGY.md                     agentrt 术语表
-├── 00-requirements/                   需求规格
-├── 10-architecture/                   系统架构
-├── 20-modules/                        模块设计
-├── 30-interfaces/                     对外接口
-├── 50-engineering-standards/          工程标准（符号链接 → AirymaxOS）
-└── 140-application-development/       应用开发
-```
-
-> **设计原则**: AirymaxRT 仅保留 agentrt 自身有实际内容的目录。不创建仅用于镜像 AirymaxOS 的空占位目录。agentrt 与 agentrt-linux 共用 `50-engineering-standards` 工程标准层。
-
----
-
-## 📋 快速入口
-
-| 角色 | 推荐阅读路径 | 预估时间 |
-|------|-------------|---------|
-| **开发者** | 架构原则 → 模块设计 → 接口设计 → SDK 开发 | 2 小时 |
-| **架构师** | 架构原则 → 微核心架构 → CoreLoopThree → MemoryRovol | 3 小时 |
-| **Agent 作者** | 应用开发 → SDK 开发 → Agent 创建 | 1.5 小时 |
-
----
-
-## 🔗 相关文档
-
-- [AirymaxOS 文档中心](../AirymaxOS/README.md) — agentrt-linux 智能体操作系统文档
-- [Airymax 开放标准](../OpenStandards/README.md) — 7 主题开放标准体系
-- [工程标准手册](50-engineering-standards/00-engineering-standards-handbook.md) — 共享工程标准
-
----
-
-Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
-"From data intelligence emerges."
+- **AirymaxOS**：极境智能体操作系统（参考 openEuler 与 Linux 关系，将 AirymaxRT 能力以操作系统方式实现）
+- **OpenStandards**：Airymax 开放标准（运行时 / IPC / 安全 / 认知循环 / 调度）
