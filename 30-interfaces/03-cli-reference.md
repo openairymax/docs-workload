@@ -78,6 +78,30 @@ agentrt <command> <subcommand> [options] [arguments]
 
 **机制/策略分离**：CLI 是产品层（交互策略），agentrt 是机制层。
 
+### 1.2 对话与渲染范式
+
+交互界面遵循 Claude Code / Codex 的终端对话范式，同时保留 Airymax 自身的角色体系与 Linux 工具哲学（流式、无 curses、SSH/管道/日志输出一致）：
+
+**四角色会话结构**（每行以 `[角色]` 前缀标识，颜色区分）：
+
+| 角色 | 颜色 | 含义 |
+|------|------|------|
+| `[For Thee]` | 青 | 用户（操作者）输入，`›` 前缀 |
+| `[Super Agent]` | 绿 | agentrt 本体：最终答复与决策 |
+| `[Super Think]` | 黄 | 系统级思考：GCCP/双思考/蓝图路由轨迹 |
+| `[Sub xxx Agent]` | 品红 | 子代理与执行体：`think_d`/`cognition`/`DAG`/`sched_d`/`hall` 等，`◇` 前缀 |
+
+**渲染约定**：
+
+- 全部内容左对齐于共享 gutter（2 空格），不居中、不对齐表格列宽
+- 小图示编码状态：`›` 用户 · `•` 事件 · `✓` 成功 · `✗` 失败 · `◇` 运行/计划 · `□` 待办 · `✔` 完成 · `⚠` 警告 · `■` 错误
+- markdown 轻量渲染：标题、列表、GFM 任务复选框（`- [x]`→`✔`/`- [ ]`→`□`）、引用、代码块、`**粗体**/*强调*/`行内码`；管道表格降级为对齐键值行
+- 单行状态指示器（spinner）：`⠋ 标题 (耗时)` 原地刷新；stdout 非 TTY（管道/日志/SSH 无终端）时降级为静态行 `• 标题`，日志保持可读
+- 回合分隔线：每个回合结束打印 `── Worked for Ns · 指标 ──`（对齐 Claude Code 的 `Worked for Ns` 惯例）
+- 任务看板行：`[tag] ◇ id state [████░░] 60%`，状态图标随 state 变化（completed→`✓` 绿 / failed→`✗` 红 / running·pending·active·queued→`◇` 黄）
+
+**执行编排展示**：规划阶段（思考/认知/DAG 适配）以子代理报告呈现；提交与看板轮询只在新状态/进度变化时打印一行，避免固定间隔刷屏；最终结果由 Super Agent 以 markdown 呈现。
+
 ---
 
 ## 2. 环境变量
