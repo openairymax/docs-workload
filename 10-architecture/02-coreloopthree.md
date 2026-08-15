@@ -360,6 +360,8 @@ typedef airy_err_t (*airy_dispatch_func_t)(
    ↓
 [GCCP 意图完备确认] → airy_gccp_goal_t（五问 + 置信度）★ 07-gccp.md
    ↓
+[认知并行审查 CPR] → cog_review_decision（多子 agent 加权意图 + 风险）★ 0.1.2
+   ↓
 [规划策略] → airy_task_plan_t (DAG)
    ↓
 [协同策略] → 多模型协调
@@ -374,6 +376,7 @@ typedef airy_err_t (*airy_dispatch_func_t)(
 > **新增阶段说明**（0.1.1 框架化改造）：
 >
 > - **GCCP 意图完备确认**：插入在 Phase 0 拆解之后、Phase 1 规划之前。对不完备的大任务集指令向用户询问四问（终点/起点/卡点/受众），融合回答补全可验证目标（Q5 完成判据）。LLM 不可用时启发式降级。详见 [目标完备确认协议 (GCCP)](07-gccp.md)。
+> - **认知并行审查（CPR）**（0.1.2）：插入在 GCCP 确认之后、规划之前。排出多个认知子 agent 并行独立分析——认知确认子 agent（独立判定意图 task/chat/agent + 置信度）+ 问题审查子 agent（独立审查歧义/风险/缺失信息），经平台线程真并行（每次 LLM 调用独立 llm_d socket，adapter 统计计数原子化无竞争；线程创建失败串行兜底）。汇总为认知决策（意图按置信度加权投票 + 风险合并 + clarify_needed），写入 working memory `cog_review_decision` 并触发 `cognitive_review_done` feedback，供 Phase 1 规划参考；LLM 不可用自动降级（不虚构意见、不阻塞主链）。与 GCCP 的分工：GCCP 面向用户做目标完备确认（交互式），CPR 面向主链做独立多视角认知决策（机制），互补不替代。
 > - **GRAD 计划级批判循环**：插入在 Phase 1 规划之后、Phase 2 执行之前。以 GCCP 目标 G 为锚，对 DAG 计划执行确定性四验（E-01 因果/E-02 死锁/E-03 资源/E-04 目的漂移）+ 语境终裁 + 增量修正，差分熵削减 O(M×N)→O(N+M·Δ)。GRAD 启用时替代 Phase 2 文本级批判循环。详见 [基于目标的相对逻辑准确判定协议 (GRAD)](09-grad.md)。
 > - **工作大厅**：规划产出的 `airy_task_plan_t` 经 Plan→TaskFlow DAG 适配层转换为工作流，在大厅中注册、提交、看板轮询、取消；节点 handler 路由到 `agent_d` 驱动真实 agent 执行。详见 [工作大厅 (Work Hall)](08-work-hall.md)。
 > - **双思考三权分立（GRAD）**：默认以 GRAD 计划级批判循环执行——模型 A（t2）生成/修正 DAG 计划，模型 C（t1-p）确定性四验（E-01~E-04），模型 B（t1-f）结合目标 G 与四验报告终裁；三模型经 `airy_cognition_set_tc3_models` 注入（用户自选），`airy_cognition_set_grad_enabled` 控制开关（默认启用）。GRAD 启用时替代 Phase 2 文本级批判循环；`!enable_grad` 时回退 TC3 文本循环（t2/t1-f/t1-p + `dual_coordinate` 交叉验证），结果写入 working memory 供 Phase 3 审计与 Phase 4 对齐读取。
