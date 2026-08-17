@@ -88,7 +88,7 @@ agentrt <command> <subcommand> [options] [arguments]
 |------|------|------|
 | `[For Thee]` | 青 | 用户（操作者）输入，`›` 前缀 |
 | `[Super Agent]` | 绿 | agentrt 本体：最终答复与决策 |
-| `[Super Think]` | 黄 | 系统级思考：GCCP/双思考/蓝图路由轨迹 |
+| `[Dual Think]` | 黄 | 双思考系统轨迹：GCCP/蓝图路由；按思考链细分 `[Dual Slow Think]`(t2) / `[Dual Fast Think]`(t1-f) / `[Dual Prof Think]`(t1-p) |
 | `[Sub xxx Agent]` | 品红 | 子代理与执行体：`think_d`/`cognition`/`DAG`/`sched_d`/`hall` 等，`◇` 前缀 |
 
 **渲染约定**：
