@@ -313,6 +313,49 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 # 无输出表示源码目录完全干净 ✅
 ```
 
+---
+
+## 发行制品与安装
+
+> 本文档描述 AgentRT 的发行口径与安装方式。发行载体与模块策略如下：
+
+### 版本口径
+
+- 全链路版本口径统一为 **`v0.1.2`**：构建脚本（`closed-dev-build/agentrt/build.sh`）、安装器（`scripts/install.sh`、`scripts/install.ps1`）、C/C++/Rust 侧 `CMakeLists.txt` / `Cargo.toml` 保持一致。
+- 版本 tag 采用 `v<semver>` 格式（如 `v0.1.2`）。
+
+### 制品命名规范
+
+发行制品统一命名：`agentrt-<v版本>-<os>-<arch>.<后缀>`，例如：
+
+| 平台 | 制品名 |
+|------|--------|
+| Linux x86_64 | `agentrt-v0.1.2-linux-x86_64.tar.gz` |
+| macOS arm64 | `agentrt-v0.1.2-macos-arm64.tar.gz` |
+| Windows x64 | `agentrt-v0.1.2-windows-x64.zip` |
+
+- 包内顶层目录为 `agentrt-<数字版本>`（如 `agentrt-0.1.2`），安装器按 `agentrt-*` 目录匹配解压位置。
+- 命名规范贯穿 `.github/workflows/release.yml` 与 `devtools/scripts/ci/release/package-full-release.sh`。
+
+### 分发通道
+
+- **默认承载：atomgit**（`https://atomgit.com/openairymax/airymaxhub`），社区安装默认从 atomgit 拉取源码与制品。
+- **GitHub 为镜像**：源码与 release 制品同步镜像到 GitHub，便于海外用户访问。
+
+### 安装方式（三模式）
+
+| 模式 | 适用场景 | 说明 |
+|------|----------|------|
+| 二进制（binary） | 普通用户 | 下载完全体 tarball（含闭源预编译模块），免工具链，`AIRY_RELEASE_URL` 指向对应平台包 |
+| 混合（hybrid） | 开发者 | 公开源码本地编译 + 闭源模块（atoms / memoryrovol）预编译包注入 |
+| 全源码（source） | 内部开发 | 本地持有全部源码（含闭源仓），`-DAIRY_WITH_MEMORYROVOL=ON -DMEMORYROVOL_FULL_LOCAL=ON` 全功能集成 |
+
+### 模块交付策略
+
+- **atoms**：以**闭源预编译**方式对外交付（静态库 + 公共 API 头，不含实现源码），防止核心实现被抄袭；内部本地开发构建为全量源码集成。
+- **memoryrovol**：计划**商业付费**模块。内部本地开发构建全功能可用（L1-L4 全量集成）；社区用户按混合模式使用 OSS 层（L1+L2）或按授权使用 PRO 层。
+- 社区用户按上述设计模式使用，无需构建闭源模块源码。
+
 ### Q5: 多个构建目录可以共存吗？
 
 **可以**。推荐以下配置组合：
