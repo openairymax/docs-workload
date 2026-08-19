@@ -1,6 +1,6 @@
 # Airymax Daemon 模块系统架构与使用指南
 > **文档定位**：Airymax Daemon 模块系统架构与使用指南\
-> **最后更新**：2026-06-09
+> **最后更新**：2026-08-19
 
 ---
 
@@ -16,18 +16,62 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 
 | 服务 | 端口 (TCP) | Unix Socket | 功能 |
 |------|-----------|-------------|------|
-| **gateway_d** | HTTP:8080 | 可选 | 统一入口网关，HTTP/WebSocket/Stdio → JSON-RPC 转换 |
-| **llm_d** | — | /var/run/agentrt/llm.sock | 大语言模型推理服务，支持 OpenAI/Anthropic/Google/DeepSeek/本地模型 |
-| **tool_d** | — | /var/run/agentrt/tool.sock | 工具注册、发现、执行管理，沙箱执行、超时控制、权限验证 |
-| **market_d** | — | /var/run/agentrt/market.sock | Agent/Skill 应用市场，注册、搜索、安装、版本管理 |
-| **sched_d** | — | /var/run/agentrt/sched.sock | 智能任务调度与负载均衡，轮询、加权、优先级队列、ML 调度 |
-| **monit_d** | HTTP:9090 | /var/run/agentrt/monit.sock | 系统监控与告警，OpenTelemetry 兼容格式 |
-| **channel_d** | — | /var/run/agentrt/channel.sock | 通道服务，跨组件通信通道管理 |
-| **observe_d** | — | /var/run/agentrt/observe.sock | 观测服务，系统状态观测与数据采集 |
-| **notify_d** | — | /var/run/agentrt/notify.sock | 通知服务，事件通知与消息推送 |
-| **info_d** | — | /var/run/agentrt/info.sock | 信息服务，元数据查询与系统信息暴露 |
-| **hook_d** | — | /var/run/agentrt/hook.sock | 全局 Hook 生命周期管理：注册、触发、卸载、审计；支持 8 种 Hook 类型（PRE/POST_EXEC、PRE/POST_LLM、PRE/POST_TOOL、ON_ERROR、ON_MEMORY_EVOLVE）；按优先级顺序执行，聚合决策（ABORT>RETRY>MODIFY>SKIP>CONTINUE）；PRE 阶段安全护栏前置拦截；委托 hook_registry/hook_executor/hook_interceptor/hook_timeout 模块化实现 |
-| **plugin_d** | — | /var/run/agentrt/plugin.sock | 动态插件加载/卸载/生命周期管理：通过 dlopen/dlsym 加载动态库，状态机 UNLOADED→LOADED→INITIALIZED→RUNNING→ERROR/DISABLED；支持 4 种插件类型（TOOL_PROVIDER、PROTOCOL_ADAPTER、MEMORY_PROVIDER、HOOK_EXTENSION）；线程安全注册表（读写锁，最大 64 插件）；启动时自动扫描 ecosystem/plugins/ 经权限校验后加载 |
+| **gateway_d** | HTTP:8080 | $AIRY_HOME/run/gateway.sock | 统一入口网关，HTTP/WebSocket/Stdio → JSON-RPC 转换 |
+| **llm_d** | — | $AIRY_HOME/run/llm.sock | 大语言模型推理服务，支持 OpenAI/Anthropic/Google/DeepSeek/本地模型 |
+| **think_d** | — | $AIRY_HOME/run/think.sock | 双思考（Dual Think）服务：t2 慢思考 + t1-f 快思考 + t1-p 领域思考，GCCP 与 GRAD 裁决 |
+| **agent_d** | — | $AIRY_HOME/run/agent.sock | Agent 执行体调度：spawn/invoke/reap，Python/Rust 双语言 runner |
+| **tool_d** | — | $AIRY_HOME/run/tool.sock | 工具注册、发现、执行管理，沙箱执行、超时控制、权限验证（ACL 最小权限） |
+| **market_d** | — | $AIRY_HOME/run/market.sock | Agent/Skill 应用市场，注册、搜索、安装、版本管理 |
+| **sched_d** | — | $AIRY_HOME/run/sched.sock | 智能任务调度与负载均衡，轮询、加权、优先级队列、ML 调度 |
+| **monit_d** | HTTP:9090 | $AIRY_HOME/run/monit.sock | 系统监控与告警，OpenTelemetry 兼容格式 |
+| **channel_d** | — | $AIRY_HOME/run/channel.sock | 通道服务，跨组件通信通道管理 |
+| **observe_d** | — | $AIRY_HOME/run/observe.sock | 观测服务，系统状态观测与数据采集 |
+| **notify_d** | — | $AIRY_HOME/run/notify.sock | 通知服务，事件通知与消息推送 |
+| **info_d** | — | $AIRY_HOME/run/info.sock | 信息服务，元数据查询与系统信息暴露 |
+| **cupolas_d** | — | $AIRY_HOME/run/cupolas.sock | 安全穹顶服务（LLM/工具/信息安全隔离与护栏） |
+| **mem_d** | — | $AIRY_HOME/run/mem.sock | 记忆服务：记录 CRUD + 向量检索（mem.jsonl 持久化） |
+| **a2a_d** | — | $AIRY_HOME/run/a2a.sock | Agent-to-Agent 协作协议服务 |
+| **hook_d** | — | $AIRY_HOME/run/hook.sock | 全局 Hook 生命周期管理：注册、触发、卸载、审计；支持 8 种 Hook 类型（PRE/POST_EXEC、PRE/POST_LLM、PRE/POST_TOOL、ON_ERROR、ON_MEMORY_EVOLVE）；按优先级顺序执行，聚合决策（ABORT>RETRY>MODIFY>SKIP>CONTINUE）；PRE 阶段安全护栏前置拦截；委托 hook_registry/hook_executor/hook_interceptor/hook_timeout 模块化实现 |
+| **plugin_d** | — | $AIRY_HOME/run/plugin.sock | 动态插件加载/卸载/生命周期管理：通过 dlopen/dlsym 加载动态库，状态机 UNLOADED→LOADED→INITIALIZED→RUNNING→ERROR/DISABLED；支持 4 种插件类型（TOOL_PROVIDER、PROTOCOL_ADAPTER、MEMORY_PROVIDER、HOOK_EXTENSION）；线程安全注册表（读写锁，最大 64 插件）；启动时自动扫描 ecosystem/plugins/ 经权限校验后加载 |
+
+> **注**：Unix socket 路径统一为 `$AIRY_HOME/run/<ns>.sock`（`$AIRY_HOME` 解析见下节"运行时根目录布局"）。
+
+---
+
+## 运行时根目录布局（AIRY_HOME）
+
+`airymaxrt` 的所有模块（daemon 群、gateway、CLI、TUI、heapstore、memoryrovol）运行时产生的数据**全部集中于运行时根目录** `$AIRY_HOME`（默认 `~/.airymaxrt`，可由环境变量 `AIRY_HOME` 或安装时 `config/install.env` 固化）。路径体系由 `agentrt/commons/platform/platform_paths.c`（`airy_paths_init()`）统一解析与创建，各模块不得自行引入新的运行时目录。
+
+```
+$AIRY_HOME/
+├── bin/        # 可执行文件：16 个 *_d daemon、gateway_d、airy_cli、agentrt-tui、airymaxrt
+├── lib/        # 静态库与运行模块（agentrt/airymax_agents/markets/openlab/cmake）
+├── include/    # 安装头文件（agentrt/agentos/airymax/cupolas）
+├── share/      # 文档与许可证
+├── scripts/    # 运维脚本（install.sh 等）
+├── config/     # 配置：model.yaml、secrets.env、install.env、permission_rules.yaml、agentrt.yaml
+├── run/        # 运行时易失数据：Unix socket ×16 + pid 文件（可安全删除，重启重建）
+├── logs/       # 全部日志：<ns>_d.log、agent_<id>.log、airy_cli.log、airymaxrt.log、agentrt-tui.log
+├── data/       # 持久化数据（唯一真相源）：
+│   ├── agentrt/
+│   │   ├── memory/        # 记忆记录 mem.jsonl（mem_d）
+│   │   ├── hall/          # 任务大厅事件流 <tenant>/<task>/<cat>/events.json
+│   │   ├── state/         # 任务看板状态 work_hall_state.json（work_hall 写入 / gateway hall.board 读取）
+│   │   ├── heapstore/     # 堆式运行时数据持久化根（heapstore 内核/服务/注册/追踪/日志）
+│   │   ├── roadmap/       # 蓝图调度 L2 语义缓存 l2_semantic_cache.json
+│   │   ├── cli/           # CLI/TUI 命令历史
+│   │   └── workspaces/    # 双思考/任务隔离工作区快照（workspace.c）
+│   └── memoryrovol/       # memoryrovol 记忆产品数据（raw/metadata.db）
+├── tmp/        # 临时文件（scratch，重启可清理）
+└── cache/      # 缓存（可重建）
+```
+
+设计原则：
+
+1. **run/ 仅存易失数据**——socket 与 pid 文件；任何持久化内容（日志、记忆、状态、缓存）不得落入 run/。
+2. **data/agentrt/ 是全模块持久化唯一真相源**——heapstore（`data/agentrt/heapstore`）、记忆（`data/agentrt/memory`）、任务大厅（`data/agentrt/hall` + `data/agentrt/state`）、蓝图缓存（`data/agentrt/roadmap`）、工作区（`data/agentrt/workspaces`）、CLI 历史（`data/agentrt/cli`）全部收敛于此。
+3. **禁止硬编码 `/tmp/agentrt` 或 TMPDIR 兜底**——旧实现中 CLI 历史、agent 日志、mem.jsonl、heapstore 日志曾回落 `/tmp`，已全部收敛到 `$AIRY_HOME`（2026-08-19）。
+4. **同一路径只存在一个真相源**——work_hall_state.json 由 `work_hall_persist.c` 写入 `data/agentrt/state/`，gateway 的 `hall.board` 从同一路径读取；heapstore 日志随 `AIRY_HEAPSTORE_ROOT` 收敛于 `data/agentrt/heapstore/logs`。
 
 ---
 
