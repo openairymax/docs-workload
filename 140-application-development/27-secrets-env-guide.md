@@ -32,7 +32,7 @@
 > - Linux/macOS：`/home/你的用户名/.airymaxrt/config/secrets.env` 或 `/Users/你的用户名/.airymaxrt/config/secrets.env`
 > - Windows：`C:\Users\你的用户名\.airymaxrt\config\secrets.env`
 
-如果你是通过官方一键安装脚本（`curl -fsSL https://raw.atomgit.com/openairymax/airymaxhub/raw/main/scripts/install.sh | sh`）安装的，安装完成后这个文件会自动生成好，里面是空模板，等你填。
+如果你是通过官方一键安装脚本（`curl -fsSL https://raw.atomgit.com/openairymax/airymaxhub/raw/main/agentrt/scripts/install.sh | sh`）安装的，安装完成后这个文件会自动生成好，里面是空模板，等你填。
 
 ---
 

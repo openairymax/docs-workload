@@ -321,7 +321,7 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 
 ### 版本口径
 
-- 全链路版本口径统一为 **`v0.1.2`**：构建脚本（`closed-dev-build/agentrt/build.sh`）、安装器（`scripts/install.sh`、`scripts/install.ps1`）、C/C++/Rust 侧 `CMakeLists.txt` / `Cargo.toml` 保持一致。
+- 全链路版本口径统一为 **`v0.1.2`**：构建脚本（`closed-dev-build/agentrt/build.sh`）、安装器（`agentrt/scripts/install.sh`、`agentrt/scripts/install.ps1`）、C/C++/Rust 侧 `CMakeLists.txt` / `Cargo.toml` 保持一致。
 - 版本 tag 采用 `v<semver>` 格式（如 `v0.1.2`）。
 
 ### 制品命名规范
