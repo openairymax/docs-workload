@@ -20,8 +20,8 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ## 文档信息卡
 
-- **目标读者**: agentrt 核心开发者、agentrt-linux 内核开发者、SDK 开发者、跨端集成工程师
-- **前置知识**: 理解 agentrt 微核心架构（MicroCoreRT），了解 agentrt-linux（AirymaxOS）整体方案
+- **目标读者**: agentrt 核心开发者、agent-linux 内核开发者、SDK 开发者、跨端集成工程师
+- **前置知识**: 理解 agentrt 微核心架构（MicroCoreRT），了解 agent-linux（AirymaxOS）整体方案
 - **预计阅读时间**: 30 分钟
 - **核心概念**: IRON-9 v2、[SC] 共享契约层、[SS] 语义同源层、[IND] 完全独立层、SSoT
 - **复杂度标识**: 高级
@@ -37,7 +37,7 @@ Airymax 体系包含两个核心工程：
 | 工程 | 定位 | 运行形态 |
 |------|------|---------|
 | **agentrt**（AirymaxAgentRT） | AI Agent 运行时平台工程 | 用户态跨平台（Linux/macOS/Windows） |
-| **agentrt-linux**（AirymaxOS） | 智能体操作系统 | Linux 内核态发行版 |
+| **agent-linux**（AirymaxOS） | 智能体操作系统 | Linux 内核态发行版 |
 
 两者之间存在大量共享的技术契约——IPC 消息头布局、错误码体系、capability 安全模型、调度参数、任务描述符格式等。如果这些技术契约在两端各自独立定义，将导致跨端通信断裂、编译行为不可预测、安全模型冲突等严重问题。
 
@@ -46,7 +46,7 @@ Airymax 体系包含两个核心工程：
 ### 1.2 设计目标
 
 1. **SSoT 原则**：每个技术契约在整个体系中只有唯一定义，其他文档引用此定义
-2. **跨端一致**：agentrt（用户态）与 agentrt-linux（内核态）共享同一套核心数据结构和 magic 值
+2. **跨端一致**：agentrt（用户态）与 agent-linux（内核态）共享同一套核心数据结构和 magic 值
 3. **演进可控**：共享契约的变更必须双向同步，禁止单方面修改
 4. **分类明确**：将跨端共享内容分为三层，明确每层的共享程度和变更约束
 
@@ -54,14 +54,14 @@ Airymax 体系包含两个核心工程：
 
 ## 2. IRON-9 v2 三层共享模型
 
-IRON-9 v2 将 agentrt 与 agentrt-linux 之间的共享内容分为三个层级：
+IRON-9 v2 将 agentrt 与 agent-linux 之间的共享内容分为三个层级：
 
 ### 2.1 [SC] 共享契约层（Shared Contract）
 
-**定义**：agentrt 与 agentrt-linux **物理共享同一份头文件**，逐字节相同，通过 `#include` 引用。
+**定义**：agentrt 与 agent-linux **物理共享同一份头文件**，逐字节相同，通过 `#include` 引用。
 
 **特征**：
-- 物理宿主在 `agentrt-linux/kernel/include/airymax/` 目录
+- 物理宿主在 `agent-linux/kernel/include/airymax/` 目录
 - agentrt 通过 `-I` 编译选项引用同一物理文件
 - **禁止任何一端单方面修改**——变更必须双向同步
 - 使用内核 UAPI 类型（`__u32`/`__u16`/`__u64`/`__u8`），不使用 `uint32_t` 等 C 标准库类型
@@ -78,22 +78,22 @@ IRON-9 v2 将 agentrt 与 agentrt-linux 之间的共享内容分为三个层级�
 | 5 | `ipc.h` | `include/airymax/ipc.h` | IPC magic + 128B 消息头结构 + SQE/CQE 操作码与标志位 |
 | 6 | `syscalls.h` | `include/airymax/syscalls.h` | Syscall 编号体系（12 核心 + 12 预留 = 24 槽位） |
 
-> **补充共享文件**（非 [SC] 核心头文件）：`bpf_struct_ops.h` 位于 `include/airymax/bpf_struct_ops.h`，含 struct_ops 状态机 + common_value，用于 agentrt 用户态 BPF loader 与 agentrt-linux 内核 struct_ops 框架之间的状态同步。两端共享代码但**不属于上述 10 个 [SC] 核心头文件**（详见 `120-cross-project-code-sharing.md` §2.2）。
+> **补充共享文件**（非 [SC] 核心头文件）：`bpf_struct_ops.h` 位于 `include/airymax/bpf_struct_ops.h`，含 struct_ops 状态机 + common_value，用于 agentrt 用户态 BPF loader 与 agent-linux 内核 struct_ops 框架之间的状态同步。两端共享代码但**不属于上述 10 个 [SC] 核心头文件**（详见 `120-cross-project-code-sharing.md` §2.2）。
 
 ### 2.2 [SS] 语义同源层（Semantic Sibling）
 
-**定义**：agentrt 与 agentrt-linux 的**高层 API 语义同源**——功能语义一致，但函数签名各自独立演进。
+**定义**：agentrt 与 agent-linux 的**高层 API 语义同源**——功能语义一致，但函数签名各自独立演进。
 
 **特征**：
 - 不共享同一份源码，但 API 语义保持一致
 - agentrt 侧使用 JSON-RPC 风格高层 API（如 `airy_sys_task_submit(input, input_len, timeout_ms, out_output)`）
-- agentrt-linux 侧使用编号 syscall 风格（如 `#512 airy_sys_task_submit(task_desc, priority)`）
+- agent-linux 侧使用编号 syscall 风格（如 `#512 airy_sys_task_submit(task_desc, priority)`）
 - SDK 层签名确实同源（同一份源码两端编译）
 - 详细的语义映射表见 AirymaxOS [`30-interfaces/05-syscall-semantic-mapping.md`](../../AirymaxOS/30-interfaces/05-syscall-semantic-mapping.md)
 
 **[SS] 语义同源映射示例**：
 
-| # | agentrt 高层 API | agentrt-linux 编号 syscall | 语义 |
+| # | agentrt 高层 API | agent-linux 编号 syscall | 语义 |
 |---|-----------------|--------------------------|------|
 | 1 | `airy_sys_task_submit(input, input_len, timeout_ms, out_output)` | #512 `airy_sys_task_submit(task_desc, priority)` | 提交 Agent 任务 |
 | 2 | `airy_sys_task_query(task_id, out_status)` | #513 `airy_sys_task_query(task_id)` | 查询任务状态 |
@@ -104,11 +104,11 @@ IRON-9 v2 将 agentrt 与 agentrt-linux 之间的共享内容分为三个层级�
 
 ### 2.3 [IND] 完全独立层（Independent）
 
-**定义**：agentrt 与 agentrt-linux 各自独有，不共享。
+**定义**：agentrt 与 agent-linux 各自独有，不共享。
 
 **特征**：
 - agentrt 独有：跨平台抽象（POSIX/libc）、JSON-RPC 统一入口 `airy_syscall_invoke()`、ops 注入机制等
-- agentrt-linux 独有：内核态 syscall 编号（512-631）、LSM 钩子集成、KABI 二进制兼容、Kbuild/Kconfig 构建系统等
+- agent-linux 独有：内核态 syscall 编号（512-631）、LSM 钩子集成、KABI 二进制兼容、Kbuild/Kconfig 构建系统等
 
 ---
 
@@ -270,7 +270,7 @@ Airymax 体系遵循**函数前缀与共享层级对齐**原则——函数前�
 
 | # | 前缀 | 所属层级 | 用途 | 示例 |
 |---|------|---------|------|------|
-| 1 | `airy_*` | [SC] 共享契约层 + 应用层 | [SC] 共享头文件中的结构体/宏/枚举 + agentrt/agentrt-linux 应用层函数 | `airy_ipc_msg_hdr`、`airy_sys_task_submit()`、`AIRY_EOK` |
+| 1 | `airy_*` | [SC] 共享契约层 + 应用层 | [SC] 共享头文件中的结构体/宏/枚举 + agentrt/agent-linux 应用层函数 | `airy_ipc_msg_hdr`、`airy_sys_task_submit()`、`AIRY_EOK` |
 | 2 | `are_*` | 标准 ABI 层 | 对外发布的稳定 ABI 接口（SDK 公开符号） | `are_task_create()`、`are_memory_alloc()` |
 | 3 | ~~`agentrt_*`~~ | — | **不使用** | 避免与仓库名 `agentrt` 混淆，统一改用 `airy_*` 或 `are_*` |
 | 4 | ~~`agentos_*`~~ | — | **已废弃** | 0.1.1 改名前遗留前缀，已全部替换为 `airy_*` |
@@ -312,7 +312,7 @@ agentrt 文档在描述 [SC] 共享契约层内容时：
 
 ### 4.3 agentrt 独有内容 [IND]
 
-agentrt 作为用户态跨平台运行时，有以下独有内容（不与 agentrt-linux 共享）：
+agentrt 作为用户态跨平台运行时，有以下独有内容（不与 agent-linux 共享）：
 
 | # | 独有内容 | 说明 |
 |---|---------|------|
@@ -345,7 +345,7 @@ agentrt 作为用户态跨平台运行时，有以下独有内容（不与 agent
 [SC] 共享契约层的变更必须遵循以下流程：
 
 1. **提议**：在 AirymaxOS `120-cross-project-code-sharing.md` 中提出变更提案
-2. **双向评审**：agentrt 和 agentrt-linux 双方维护者评审
+2. **双向评审**：agentrt 和 agent-linux 双方维护者评审
 3. **同步修改**：修改 `include/airymax/*.h` 物理头文件
 4. **CI 验证**：两端 CI 全量通过
 5. **文档更新**：更新两端相关文档

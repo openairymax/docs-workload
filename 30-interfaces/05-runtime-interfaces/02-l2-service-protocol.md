@@ -54,12 +54,12 @@ L2 消息在 L1 通道上传输时，整个 `struct airy_ipc_msg_hdr` + payload 
 
 ### 2.1 结构体定义
 
-> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agentrt-linux 共享同一物理头文件，逐字节相同）。本节 `struct airy_ipc_msg_hdr` 必须与 `docs/AirymaxRT/30-interfaces/06-ipc/README.md` §2.1 以及源码 `agentrt/commons/include/airymax/ipc.h` 逐字节一致（128 字节，Layout C v4，11 字段，`__attribute__((aligned(64)))`，`_Static_assert(sizeof(...) == 128)`）。
+> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agent-linux 共享同一物理头文件，逐字节相同）。本节 `struct airy_ipc_msg_hdr` 必须与 `docs/AirymaxRT/30-interfaces/06-ipc/README.md` §2.1 以及源码 `agentrt/commons/include/airymax/ipc.h` 逐字节一致（128 字节，Layout C v4，11 字段，`__attribute__((aligned(64)))`，`_Static_assert(sizeof(...) == 128)`）。
 >
 > **修正说明**：本节早期草案使用 `are_ipc_message_header_t`（typedef）+ `uint32_t/uint16_t/uint64_t` + 13 字段 + 无真实 `_Static_assert`，与 [SC] SSoT 三重违规（命名/类型/布局）；后统一为 8 字段 + `__attribute__((packed))` 的过渡版，仍未包含 Capability Folding（badge）与 CRC 校验字段。当前已统一为 [SC] SSoT 最终版 `struct airy_ipc_msg_hdr`（Layout C v4：`__u32/__u16/__u64/__u8` UAPI 类型 + 11 字段 + `capability_badge`@40 + `crc32`@52 + `reserved[72]`@56 + `__attribute__((aligned(64)))` + 每字段 `_Static_assert`）。L2 开放标准接口（`are_ipc_*` 函数族）仍可由第三方实现，但消息头结构体必须与 [SC] SSoT 逐字节一致。
 
 ```c
-/* SSoT: include/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agentrt-linux 逐字节共享 */
+/* SSoT: include/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agent-linux 逐字节共享 */
 #include <airymax/uapi_compat.h>  /* __u32/__u16/__u64/__u8 跨平台 UAPI 类型 */
 
 /* ==================== 常量 ==================== */
@@ -110,7 +110,7 @@ typedef enum {
  * @reserved: 72 bytes padding, must be zero.
  *
  * Fixed 128-byte header (aligned(64)), layout never changes. Shared between
- * agentrt (user-space) and agentrt-linux (kernel) via [SC] contract layer.
+ * agentrt (user-space) and agent-linux (kernel) via [SC] contract layer.
  * Recipients MUST validate magic (and, on the fastpath, crc32) before processing.
  */
 struct airy_ipc_msg_hdr {

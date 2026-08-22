@@ -23,12 +23,12 @@
 
 ### 2.1 统一 IPC 消息头（ARE-IPC-01）
 
-> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agentrt-linux 共享同一物理头文件，逐字节相同）。本节代码必须与 `docs/AirymaxRT/50-engineering-standards/120-cross-project-code-sharing.md` §2.7（`struct airy_ipc_msg_hdr`，128 字节，8 字段，`__attribute__((packed))`，`_Static_assert(sizeof(...) == 128)`）以及源码 `agentrt/commons/include/airymax/ipc.h:67-80` 逐字节一致。
+> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agent-linux 共享同一物理头文件，逐字节相同）。本节代码必须与 `docs/AirymaxRT/50-engineering-standards/120-cross-project-code-sharing.md` §2.7（`struct airy_ipc_msg_hdr`，128 字节，8 字段，`__attribute__((packed))`，`_Static_assert(sizeof(...) == 128)`）以及源码 `agentrt/commons/include/airymax/ipc.h:67-80` 逐字节一致。
 >
 > **修正说明**：本节早期草案使用 `are_ipc_message_header_t`（typedef）+ `uint32_t/uint16_t/uint64_t` + 13 字段 + 无 `__attribute__((packed))` + 无 `_Static_assert`，与 [SC] SSoT 三重违规（命名/类型/布局）。已统一为 SSoT 版本 `struct airy_ipc_msg_hdr`（无 typedef）+ `__u32/__u16/__u64` UAPI 类型 + 8 字段 + `__attribute__((packed))` + `_Static_assert`。开放标准接口（`are_ipc_*` 函数族）仍可由第三方实现，但消息头结构体必须与 [SC] SSoT 逐字节一致。
 
 ```c
-/* include/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agentrt-linux 逐字节共享 */
+/* include/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agent-linux 逐字节共享 */
 #include <airymax/uapi_compat.h>  /* __u32/__u16/__u64/__u8 跨平台 UAPI 类型 */
 
 #define AIRY_IPC_MAGIC    0x41524531u   /* 'ARE1' —— IPC 消息头 magic */
@@ -47,7 +47,7 @@
  * @reserved: 84 bytes padding, must be zero.
  *
  * Fixed 128-byte header, layout never changes. Shared between
- * agentrt (user-space) and agentrt-linux (kernel) via [SC] contract layer.
+ * agentrt (user-space) and agent-linux (kernel) via [SC] contract layer.
  * Recipients MUST validate magic before processing.
  */
 struct airy_ipc_msg_hdr {

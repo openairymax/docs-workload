@@ -12,7 +12,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 AirymaxAgentRT（极境智能体运行底座平台工程）是用户态 AI Agent 运行时，定位为**微核心**（micro-core）。本文档中心覆盖 agentrt 的需求规格、系统架构、模块设计、对外接口和应用开发。
 
-> **工程标准**: agentrt 与 agentrt-linux 共用一套工程标准，物理宿主在 [`docs/AirymaxOS/50-engineering-standards/`](../AirymaxOS/50-engineering-standards/)，通过符号链接 `50-engineering-standards` 引用。
+> **工程标准**: agentrt 与 agent-linux 共用一套工程标准，物理宿主在 [`docs/AirymaxOS/50-engineering-standards/`](../AirymaxOS/50-engineering-standards/)，通过符号链接 `50-engineering-standards` 引用。
 
 ---
 
@@ -78,7 +78,7 @@ agentrt 的 UAPI、ABI、SDK 公共接口设计：
 
 ### 5️⃣ 工程标准（50-engineering-standards，共享）
 
-agentrt 与 agentrt-linux 共用的工程标准规范（符号链接至 AirymaxOS）：
+agentrt 与 agent-linux 共用的工程标准规范（符号链接至 AirymaxOS）：
 
 - [**工程标准手册**](50-engineering-standards/00-engineering-standards-handbook.md) — 总览与导航
 - [**编码风格**](50-engineering-standards/10-coding-style/) — C/C++/Rust/Go/Python/JS 编码规范
@@ -147,7 +147,7 @@ docs/AirymaxRT/
 └── 140-application-development/       应用开发
 ```
 
-> **设计原则**: AirymaxRT 仅保留 agentrt 自身有实际内容的目录。不创建仅用于镜像 AirymaxOS 的空占位目录。agentrt 与 agentrt-linux 共用 `50-engineering-standards` 工程标准层。
+> **设计原则**: AirymaxRT 仅保留 agentrt 自身有实际内容的目录。不创建仅用于镜像 AirymaxOS 的空占位目录。agentrt 与 agent-linux 共用 `50-engineering-standards` 工程标准层。
 
 ---
 
@@ -175,7 +175,7 @@ Airymax 文档遵循**完美主义原则 (A-4)**：
 
 ## 🔗 相关文档
 
-- [AirymaxOS 文档中心](../AirymaxOS/README.md) — agentrt-linux 智能体操作系统文档
+- [AirymaxOS 文档中心](../AirymaxOS/README.md) — agent-linux 智能体操作系统文档
 - [Airymax 开放标准](../OpenStandards/README.md) — 7 主题开放标准体系
 - [工程标准手册](50-engineering-standards/00-engineering-standards-handbook.md) — 共享工程标准
 - [统一术语表](TERMINOLOGY.md) — agentrt 术语表
