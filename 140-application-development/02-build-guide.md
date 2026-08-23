@@ -321,8 +321,8 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 
 ### 版本口径
 
-- 全链路版本口径统一为 **`v0.1.2`**：构建脚本（`closed-dev-build/agentrt/build.sh`）、安装器（`agentrt/scripts/install.sh`、`agentrt/scripts/install.ps1`）、C/C++/Rust 侧 `CMakeLists.txt` / `Cargo.toml` 保持一致。
-- 版本 tag 采用 `v<semver>` 格式（如 `v0.1.2`）。
+- 全链路版本口径统一为 **`v0.1.3`**：构建脚本（`closed-dev-build/agentrt/build.sh`）、安装器（`agentrt/scripts/install.sh`、`agentrt/scripts/install.ps1`）、C/C++/Rust 侧 `CMakeLists.txt` / `Cargo.toml` 保持一致。
+- 版本 tag 采用 `v<semver>` 格式（如 `v0.1.3`）。
 
 ### 制品命名规范
 
@@ -330,16 +330,16 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 
 | 平台 | 制品名 |
 |------|--------|
-| Linux x86_64 | `agentrt-v0.1.2-linux-x86_64.tar.gz` |
-| Linux ARM64 | `agentrt-v0.1.2-linux-arm64.tar.gz` |
-| Linux RISC-V | `agentrt-v0.1.2-linux-riscv64.tar.gz` |
-| macOS arm64 | `agentrt-v0.1.2-macos-arm64.tar.gz` |
-| Windows x64 | `agentrt-v0.1.2-windows-x64.zip` |
+| Linux x86_64 | `agentrt-v0.1.3-linux-x86_64.tar.gz` |
+| Linux ARM64 | `agentrt-v0.1.3-linux-arm64.tar.gz` |
+| Linux RISC-V | `agentrt-v0.1.3-linux-riscv64.tar.gz` |
+| macOS arm64 | `agentrt-v0.1.3-macos-arm64.tar.gz` |
+| Windows x64 | `agentrt-v0.1.3-windows-x64.zip` |
 
 - **平台支持矩阵（第 86 条口径）**：ARM（aarch64，树莓派 Pi4/Pi5 等）、RISC-V（riscv64，qemu 多架构容器构建）与 x86_64 三种架构可运行；Windows / Linux / macOS 三端可用（发布矩阵 `release.yml`：linux-x86_64、linux-arm64、linux-riscv64、macos-arm64、windows-x64）。daemon 运行时以 Unix socket 为默认 IPC，Windows 走命名管道，由 `daemon_platform_ext.h` 统一抽象。
 - **CLI / TUI 随时转换**：统一经 `airymaxrt` 启动器进入前端——默认进入 Rust TUI（全屏交互）；`airymaxrt cli` 显式进入 `airy_cli`（TTY 交互 / 非 TTY 流式 `-p` 单轮）；退出 CLI 后重新执行 `airymaxrt` 即回到 TUI。TUI 缺失时自动降级 airy_cli。
 
-- 包内顶层目录为 `agentrt-<数字版本>`（如 `agentrt-0.1.2`），安装器按 `agentrt-*` 目录匹配解压位置。
+- 包内顶层目录为 `agentrt-<数字版本>`（如 `agentrt-0.1.3`），安装器按 `agentrt-*` 目录匹配解压位置。
 - 命名规范贯穿 `.github/workflows/release.yml` 与 `tools/scripts/ci/release/package-full-release.sh`。
 
 ### 分发通道
