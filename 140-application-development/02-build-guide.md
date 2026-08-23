@@ -340,7 +340,7 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 - **CLI / TUI 随时转换**：统一经 `airymaxrt` 启动器进入前端——默认进入 Rust TUI（全屏交互）；`airymaxrt cli` 显式进入 `airy_cli`（TTY 交互 / 非 TTY 流式 `-p` 单轮）；退出 CLI 后重新执行 `airymaxrt` 即回到 TUI。TUI 缺失时自动降级 airy_cli。
 
 - 包内顶层目录为 `agentrt-<数字版本>`（如 `agentrt-0.1.2`），安装器按 `agentrt-*` 目录匹配解压位置。
-- 命名规范贯穿 `.github/workflows/release.yml` 与 `devtools/scripts/ci/release/package-full-release.sh`。
+- 命名规范贯穿 `.github/workflows/release.yml` 与 `tools/scripts/ci/release/package-full-release.sh`。
 
 ### 分发通道
 
