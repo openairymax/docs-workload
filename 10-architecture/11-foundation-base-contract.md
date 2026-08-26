@@ -18,7 +18,12 @@ AirymaxRT 的目标是成为智能体运行的行业标准底座。为此必须�
 | `cupolas` | 安全穹顶  | 内生安全框架（沙箱隔离、RBAC 授权、输入净化、审计），生产级运行的安全底线                                                    |
 | `gateway` | 协议网关  | HTTP / WebSocket / Stdio → JSON-RPC 2.0 统一协议入口，生态接入点                                       |
 
-其余模块（`heapstore`、`protocols`、`daemons`、`ecosystem`、`sdk`、`products`）属于**服务层**，遵循"除了核心，一切都是服务"原则，可大规模拔插而不影响核心。
+其余模块属于**服务层**，遵循"除了核心，一切都是服务"原则，可大规模拔插而不影响核心：
+
+- `daemons/` 各业务 daemon（`llm_d`/`think_d`/`sched_d`/`agent_d`/`tool_d`/`mem_d`/`a2a_d`/...）：可独立替换/新增的微核心服务执行体；
+- `protocols`/`ecosystem`/`sdk`/`products`：生态与服务扩展层。
+
+**底座基础设施**（随底座交付、不进拔插范围）：`heapstore`（持久化存储）与 `daemons/common`（服务框架层 `svc_common`：daemon 引导、服务发现、IPC 客户端、认证等公共设施）虽物理位于服务层目录，但被基石模块构建期依赖——`atoms/corekern` 依赖 `heapstore`，`gateway` 依赖 `svc_common`。二者是基石的延伸设施，业务 daemon 依赖它们，但它们不得反向依赖业务 daemon。
 
 ## 3. 最小底座分析
 
@@ -29,6 +34,8 @@ AirymaxRT 的目标是成为智能体运行的行业标准底座。为此必须�
 | 完整标准底座 | `commons` + `atoms` + `cupolas` + `gateway` | 生产级全功能：安全执行 + 标准化协议接入，作为行业标准底座对外交付             |
 
 **结论**：`commons` 与 `atoms` 是项目存在的基础（脱离二者无运行时可言）；`cupolas` 是生产级不可缺失的安全底线（Agent 执行任意工具的必然要求）；`gateway` 是生态与协议的标准接入面（行业标准底座的必要组成）。四者共同构成"不可动摇的基石底座"。
+
+`gateway` 以静态库形态交付协议网关层契约（JSON-RPC 2.0 统一入口），需服务层宿主进程 `gateway_d` 加载后对外提供协议服务；该宿主是服务层中唯一不可拔插的常驻入口——所有客户端（CLI/TUI/外部生态）经它进入内核，其内部经系统调用层（`atoms/syscall` 的 SYS_SVC_CALL）派发到各微核心服务 daemon。
 
 ## 4. 契约稳定层语义
 
@@ -48,7 +55,7 @@ AirymaxRT 的目标是成为智能体运行的行业标准底座。为此必须�
 2. **加载与开发 RAG 知识库**：接入 `mem_d` / MemoryRovol 记忆服务（四层记忆卷载），底座统一提供持久化、检索、遗忘与安全隔离。
 3. **扩展服务层**：`daemons` 的每个 daemon 可独立替换/新增；`protocols` 可扩展新协议适配器（A2A、MCP、AgentsIPC）；`sdk` 多语言客户端随协议演进。
 
-**依赖方向铁律**（与唯一 concrete loop 原则一致）：服务层与社区插件**只依赖四模块的公开契约**，禁止依赖四模块的内部实现细节；四模块内部不得反向依赖服务层。
+**依赖方向铁律**（与唯一 concrete loop 原则一致）：服务层与社区插件**只依赖四模块的公开契约**，禁止依赖四模块的内部实现细节；四模块内部不得反向依赖服务层。唯一允许的例外：基石可构建期依赖上文定义的"底座基础设施"（`heapstore`、`daemons/common` 的 `svc_common`），该依赖视为对统一基础库的延伸，不构成反向依赖业务 daemon。
 
 ## 6. 生态繁荣前提
 
