@@ -52,28 +52,35 @@ Airymax CI/CD 由 3 个核心工作流构成（v5.0）：
 
 ## 2. 文件结构
 
-### 2.1 CI脚本目录 (`scripts/ci/`)
+### 2.1 CI脚本目录 (`scripts/ci/`，伞仓 `tools/scripts/ci/`)
 
 ```
-scripts/ci/                         # CI/CD 工具集目录
-├── ci-run.sh                       # 主CI编排脚本 (6阶段流水线)
-├── install-deps.sh                 # 统一依赖安装脚本 (带重试)
-├── build-module.sh                 # 模块化构建脚本 (支持增量构建)
-├── run-tests.sh                    # 测试执行脚本 (单元/集成/内存检测)
-├── quality-gate.sh                 # 质量门禁脚本 (静态分析/格式检查)
-├── deploy-artifacts.sh             # 制品打包与部署脚本
-├── requirements-linux.txt          # Linux apt 依赖清单
-├── requirements-macos.txt          # macOS Homebrew 依赖清单
-└── CI_CD_DOCUMENTATION.md          # 本文档
+scripts/ci/                         # CI/CD 工具集目录（四域职责单一）
+├── README.md                       # CI 模块总览
+├── pipeline/                       # 流水线编排（构建→测试→部署）
+│   ├── ci-run.sh                   # 主CI编排脚本 (6阶段流水线)
+│   ├── build/                      #   构建（build-module.sh / install-deps.sh / requirements-*.txt）
+│   ├── test/                       #   测试（run-tests.sh / run-connection-tests.sh / test-integration.sh）
+│   └── deploy/                     #   部署（deploy-artifacts.sh / db-migrate.sh）
+├── quality/                        # 质量门禁与分析
+│   ├── check-quality.sh            #   提交前质量检查
+│   ├── src/                        #   统一质量分析器（六语言）、编码修复、覆盖率等
+│   └── gates/                      #   质量门禁（quality-gate / contract-version / cross-repo / config_validator / complexity）
+├── verify/                         # 构建验证与安全扫描
+│   ├── verify_sdks.sh / .ps1       #   SDK 构建验证（Linux/macOS/Windows）
+│   ├── test_build_modes.sh         #   MemoryRovol OSS/PRO 构建模式测试
+│   └── security/                   #   安全扫描（10 项扫描/桩函数/禁止函数/动态 memcpy/安全回归）
+└── release/                        # 发布管理（release / publish-release / package-full-release / init-signing-keys / cleanup_builds）
 ```
 
 ### 2.2 工作流目录 (`.github/workflows/`)
 
 ```
 .github/workflows/                  # GitHub Actions 工作流
-├── ci.yml                          # 主CI流水线 (13个Jobs: 构建/测试/Sanitizer/MemoryRovol/质量门禁/...)
-├── docker-e2e.yml                  # Docker + E2E流水线 (6个Jobs: lint/build/push/desktop/health)
-└── release.yml                     # 发布流水线 (4个Jobs: 打包/SBOM/签名/Release)
+├── build-test.yml                  # 主 CI 流水线
+├── release.yml                     # 发布流水线（三平台 + riscv64 构建 → 签名 → manifest → 发布）
+├── sync-mirror.yml                 # 仓库镜像同步
+└── codegen-check.yml               # 代码生成一致性检查
 ```
 
 ---
@@ -160,24 +167,24 @@ ar rcs /usr/local/lib/libtiktoken.a /tmp/tiktoken_stub.o
 
 ```bash
 # 安装依赖
-chmod +x scripts/ci/install-deps.sh
-./scripts/ci/install-deps.sh
+chmod +x scripts/ci/pipeline/build/install-deps.sh
+./scripts/ci/pipeline/build/install-deps.sh
 
 # 模块化构建 (支持增量构建)
-chmod +x scripts/ci/build-module.sh
-./scripts/ci/build-module.sh --module <module> --type Release --parallel 4 --incremental
+chmod +x scripts/ci/pipeline/build/build-module.sh
+./scripts/ci/pipeline/build/build-module.sh --module <module> --type Release --parallel 4 --incremental
 
 # 测试
-chmod +x scripts/ci/run-tests.sh
-./scripts/ci/run-tests.sh --module <module> --category all
+chmod +x scripts/ci/pipeline/test/run-tests.sh
+./scripts/ci/pipeline/test/run-tests.sh --module <module> --category all
 
 # 质量门禁
-chmod +x scripts/ci/quality-gate.sh
-./scripts/ci/quality-gate.sh
+chmod +x scripts/ci/quality/gates/quality-gate.sh
+./scripts/ci/quality/gates/quality-gate.sh
 
 # 制品打包
-chmod +x scripts/ci/deploy-artifacts.sh
-./scripts/ci/deploy-artifacts.sh
+chmod +x scripts/ci/pipeline/deploy/deploy-artifacts.sh
+./scripts/ci/pipeline/deploy/deploy-artifacts.sh
 ```
 
 ### 4.2 支持的模块列表
