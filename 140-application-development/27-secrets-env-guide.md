@@ -32,7 +32,7 @@
 > - Linux/macOS：`/home/你的用户名/.airymaxrt/config/secrets.env` 或 `/Users/你的用户名/.airymaxrt/config/secrets.env`
 > - Windows：`C:\Users\你的用户名\.airymaxrt\config\secrets.env`
 
-如果你是通过官方一键安装脚本（`sh <(curl -fsSL https://raw.atomgit.com/openairymax/agentrt/raw/main/scripts/install.sh) --channel stable`）安装的，安装完成后这个文件会自动生成好，里面是空模板，等你填。
+如果你是通过官方一键安装脚本（`sh <(curl -fsSL https://atomgit.com/openairymax/agentrt/releases/download/latest/install.sh) --channel stable`）安装的，安装完成后这个文件会自动生成好，里面是空模板，等你填。
 
 ---
 
