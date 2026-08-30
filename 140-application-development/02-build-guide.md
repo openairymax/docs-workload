@@ -330,13 +330,19 @@ find . -type d \( -name "build" -o -name "_build" -o -name "CMakeFiles" \) \
 
 | 平台 | 制品名 |
 |------|--------|
-| Linux x86_64 | `agentrt-v0.1.5-linux-x86_64.tar.gz` |
-| Linux ARM64 | `agentrt-v0.1.5-linux-aarch64.tar.gz` |
-| Linux RISC-V | `agentrt-v0.1.5-linux-riscv64.tar.gz` |
-| macOS arm64 | `agentrt-v0.1.5-macos-arm64.tar.gz` |
-| Windows x64 | `agentrt-v0.1.5-windows-x64.zip` |
+| Linux x86_64 | `agentrt-v0.1.6f-linux-x64.tar.gz` |
+| Linux x86 (32 位) | `agentrt-v0.1.6f-linux-x86.tar.gz` |
+| Linux ARM64 | `agentrt-v0.1.6f-linux-arm64.tar.gz` |
+| Linux ARM32 (armhf) | `agentrt-v0.1.6f-linux-arm32.tar.gz` |
+| Linux RISC-V | `agentrt-v0.1.6f-linux-riscv64.tar.gz` |
+| macOS arm64 | `agentrt-v0.1.6f-macos-arm64.tar.gz` |
+| Windows x64 | `agentrt-v0.1.6f-windows-x64.zip` |
 
-- **平台支持矩阵（第 86 条口径）**：ARM（aarch64，树莓派 Pi4/Pi5 等）、RISC-V（riscv64，qemu 多架构容器构建）与 x86_64 三种架构可运行；Windows / Linux / macOS 三端可用（发布矩阵 `release.yml`：linux-x86_64、linux-aarch64、linux-riscv64、macos-arm64、windows-x64，其中 aarch64 / riscv64 走 QEMU 多架构容器构建）。daemon 运行时以 Unix socket 为默认 IPC，Windows 走命名管道，由 `daemon_platform_ext.h` 统一抽象。
+- **制品平台命名（0.1.6e 起，32/64 数字形式）**：弃用 i686/armv7l 等
+  易误导字样。旧版（≤0.1.6d）的 uname 原始名（linux-x86_64/aarch64/
+  armv7l/i686）在 manifest 中以别名键保留（同一 url/sha256/size），
+  保证存量旧安装器 `airymaxrt update` 可自举更新，无需重装。
+- **平台支持矩阵（第 86 条口径）**：ARM（aarch64/armv7l，树莓派 Pi4/Pi5 等）、RISC-V（riscv64，qemu 多架构容器构建）与 x86（x86_64/i686）三架构可运行；Windows / Linux / macOS 三端可用（发布矩阵 `release.yml`：linux-x64、linux-x86、linux-arm64、linux-arm32、linux-riscv64、macos-arm64、windows-x64，其中 arm64/arm32/riscv64/x86 走交叉工具链或 QEMU 多架构容器构建）。daemon 运行时以 Unix socket 为默认 IPC，Windows 走命名管道，由 `daemon_platform_ext.h` 统一抽象。
 - **CLI / TUI 随时转换**：统一经 `airymaxrt` 启动器进入前端——默认进入 Rust TUI（全屏交互）；`airymaxrt cli` 显式进入 `airy_cli`（TTY 交互 / 非 TTY 流式 `-p` 单轮）；退出 CLI 后重新执行 `airymaxrt` 即回到 TUI。TUI 缺失时自动降级 airy_cli。
 
 - 包内顶层目录为 `agentrt-<数字版本>`（如 `agentrt-0.1.5`），安装器按 `agentrt-*` 目录匹配解压位置。
