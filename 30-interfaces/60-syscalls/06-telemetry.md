@@ -13,7 +13,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 可观测性系统调用提供系统指标和链路追踪数据的查询接口。全部使用 `airy_sys_telemetry_*` 前缀，返回 JSON 格式数据。
 
-> **说明**: 日志写入、指标记录、追踪 span 创建等写操作不通过 syscall 层暴露，而是由各 daemon（observe_d、monit_d）和内部子系统直接处理。syscall 层仅提供读取接口。
+> **说明**: 日志写入、指标记录、追踪 span 创建等写操作不通过 syscall 层暴露，而是由各 daemon（可观测域宿主 `monit_d`，0.1.9 M4 起吸收原 observe_d）和内部子系统直接处理。syscall 层仅提供读取接口。
 
 ### 五维正交原则体现
 
@@ -96,7 +96,7 @@ if (err == AIRY_EOK) {
 
 1. **输出所有权**：所有 `out_*` 参数由调用者通过 `airy_sys_free()` 释放。
 2. **错误码**：返回值使用 [error.h](../../agentrt/commons/utils/error/include/error.h) 定义的负整数错误码（`AIRY_EOK=0`, `AIRY_EINVAL=-22` 等，对齐 POSIX errno 负值；权威定义位于 `agentrt/commons/include/airy_types.h`（`AIRY_E*` POSIX 码）+ `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码），[SC] 实际权威源；`include/airymax/error.h` 为规划中的 [SC] 共享路径，当前尚未创建）。
-3. **可观测性后端**：指标和追踪的实际采集、存储、导出一由 [observe_d](../../agentrt/daemons/observe_d/) 负责，具体日志格式见 [日志格式规范](../../20-modules/10-contracts/05-logging-format.md)。
+3. **可观测性后端**：指标和追踪的实际采集、存储、导出由 `monit_d` 负责（0.1.9 M4 起吸收原 observe_d），具体日志格式见 [日志格式规范](../../20-modules/10-contracts/05-logging-format.md)。
 
 ---
 

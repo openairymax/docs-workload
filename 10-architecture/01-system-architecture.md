@@ -302,11 +302,11 @@ External Client
 
 ## 6. Daemon 用户态服务
 
-Airymax 系统包含 12 个核心用户态服务 (Daemon Processes)，各自负责独立的职责域：
+Airymax 系统当前包含 15 个用户态服务（Daemon，0.1.9 M4 整编稳态），各自负责独立的职责域：
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                    Airymax Daemon Services (12)                   │
+│                    Airymax Daemon Services (示意)                │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐           │
@@ -348,22 +348,29 @@ Airymax 系统包含 12 个核心用户态服务 (Daemon Processes)，各自负�
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+> **注（0.1.9 M4）**: 上图盒子为早期形态示意——`info_d`/`observe_d`/`plugin_d` 已并入 `monit_d`/`tool_d`（见 §6.1 注），`mem_d`/`agent_d`/`a2a_d`/`think_d`/`cupolas_d`/`maths_d` 为 0.1.3 阶段三起自 gateway 拆分出的独立 daemon，未逐个绘出。daemon 域权威清单与职责以 §6.1 矩阵（15 行）为准。
+
 ### 6.1 Daemon 职责矩阵
 
 | Daemon       | 核心职责                                   | 下游依赖                              |
 |--------------|-------------------------------------------|---------------------------------------|
-| gateway_d    | 外部请求入口，协议适配，认证鉴权，速率限制    | sched_d, CoreKern                     |
-| llm_d        | LLM 推理调度，模型路由，Token 管理，流式输出  | CoreKern, MemoryRovol                 |
-| tool_d       | 工具调用管理，工具注册表，执行沙箱，结果校验  | CoreKern, HeapStore                   |
-| sched_d      | 任务调度引擎，优先级队列，资源分配，负载均衡  | CoreKern, llm_d, tool_d               |
-| info_d       | 信息聚合服务，知识检索，上下文注入，数据转换  | MemoryRovol, HeapStore                |
-| observe_d    | 可观测性服务，Metrics 采集，Tracing，健康检查 | HeapStore (traces/logs)              |
-| monit_d      | 监控告警服务，阈值检测，告警路由，自愈策略    | observe_d, HeapStore                  |
-| market_d     | 能力市场，计费计量，配额管理                | Registry, CoreKern                    |
-| channel_d    | 通道管理服务，长连接管理，流式通道，会话保持   | gateway_d, llm_d                      |
-| notify_d     | 通知推送服务，消息推送，多渠道分发，投递保证   | channel_d, monit_d                    |
-| hook_d       | 全局 Hook 生命周期管理，8 种 Hook 类型（PRE/POST_EXEC、PRE/POST_LLM、PRE/POST_TOOL、ON_ERROR、ON_MEMORY_EVOLVE），优先级顺序执行与聚合决策，PRE 阶段安全护栏前置拦截 | CoreKern, Cupolas（安全护栏）       |
-| plugin_d     | 动态插件加载/卸载/生命周期管理，dlopen/dlsym 动态库，4 种插件类型（TOOL_PROVIDER、PROTOCOL_ADAPTER、MEMORY_PROVIDER、HOOK_EXTENSION），状态机管理，启动时自动扫描加载与权限校验 | CoreKern, Cupolas（权限校验）, tool_d |
+| gateway_d    | 唯一进程边界：协议翻译（HTTP/WS/SSE/MCP/A2A/OpenAI ↔ JSON-RPC）与路由 | 各 daemon（经 IPC 服务总线转发） |
+| llm_d        | LLM 推理服务：流式补全、Token 计数、成本追踪、响应缓存 | 外部 LLM API, CoreKern |
+| tool_d       | 工具注册/发现、沙箱执行、参数校验、结果缓存；0.1.9 M4 吸收 plugin 执行域（dlopen 插件加载/状态机/权限校验，`plugin_*` 方法） | CoreKern, Cupolas（PEP） |
+| sched_d      | 任务/DAG 图调度 + roadmap 蓝图三级路由 + 4 种调度策略 | CoreKern, llm_d, tool_d |
+| market_d     | Agent/Skill/Tool/Template 工件分发、安装、版本管理 | Registry, heapstore |
+| monit_d      | 可观测域唯一出口：指标（Prometheus /metrics）、告警、系统信息（0.1.9 M4 吸收 observe/info） | 各 daemon（指标上报） |
+| channel_d    | 数据面应用级通道：socket/shm 通道管理与消息路由（/airy_ch_*） | gateway_d |
+| notify_d     | 事件扇出 pub/sub：WS/SSE/Unix socket 广播 + 环形事件队列 | monit_d（告警通知） |
+| hook_d       | Hook 挂点服务面（薄壳，M3 拆库后仅链 `airy_coreloop_hooks`）；机制实现在 atoms/coreloopthree | atoms(coreloopthree), Cupolas |
+| mem_d        | 持久化记忆服务：写/检索/读/删/recent/evolve、KB 知识库、JSONL 持久化 | HeapStore, MemoryRovol |
+| agent_d      | Agent 本地生命周期 + 执行循环引擎：run/run_stream/run_cancel + spawn/invoke/cancel/list/count | llm_d, tool_d, think_d（总线调用） |
+| a2a_d        | 跨 Agent（A2A）协议：Agent Card 注册/发现、A2A 任务状态机、消息投递 | 各 agent 实例 |
+| think_d      | 认知服务面：think.process/orchestrate/lang_process/review/get_stats——认知引擎唯一服务面 | atoms(cognition), llm_d |
+| cupolas_d    | 安全 PDP：cupolas.*/policy.* 权限裁定、策略版本/回滚、vault/entitlements/netsec 单点 | 各 daemon（PEP 本地执行） |
+| maths_d      | 数学引擎：纯 C 数值求值 + 可选 Python 符号后端 | — |
+
+> **注（0.1.9 M4，18→15）**: observe_d/info_d 并入 monit_d，plugin_d 并入 tool_d；旧 `observe.*`/`info.*`/`plugin.*` 命名空间经 gateway cap registry 保留转发（分别路由至 monit_d/tool_d）。
 
 ## 7. IPC Bus 进程间通信
 
@@ -408,7 +415,7 @@ Airymax 系统包含 12 个核心用户态服务 (Daemon Processes)，各自负�
 │  gateway_d ──RPC──▶ sched_d                                     │
 │  sched_d ──RPC──▶ llm_d                                         │
 │  sched_d ──RPC──▶ tool_d                                        │
-│  observe_d ──Stream──▶ HeapStore                                │
+│  monit_d ──Stream──▶ HeapStore                                  │
 │  monit_d ──Pub/Sub──▶ notify_d                                  │
 │                                                                  │
 └─────────────────────────────────────────────────────────────────┘
@@ -478,7 +485,7 @@ Airymax 系统包含 12 个核心用户态服务 (Daemon Processes)，各自负�
 │  │  │              │  │ 异常检测      │  │ 策略执行      │   │   │
 │  │  └──────────────┘  └──────────────┘  └──────────────┘   │   │
 │  │                                                          │   │
-│  │  执行点: observe_d + monit_d 持续监控，HeapStore 持久化     │   │
+│  │  执行点: monit_d 监控（M4 吸收 observe_d）· HeapStore 持久化 │   │
 │  └──────────────────────────────────────────────────────────┘   │
 │                                                                  │
 │  ┌──────────────────────────────────────────────────────────┐   │

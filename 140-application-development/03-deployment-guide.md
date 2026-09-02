@@ -53,7 +53,7 @@ Airymax 是一个多 daemon 协作的智能 Agent 运行时平台，采用分层
 
 - **节点 A（业务层）**: gateway_d, llm_d, tool_d, market_d
 - **节点 B（核心层）**: corekern, coreloopthree, taskflow, memory, sched_d, channel_d
-- **节点 C（基础设施层）**: monit_d, observe_d, info_d, notify_d
+- **节点 C（基础设施层）**: monit_d（0.1.9 M4 吸收 observe/info）, notify_d
 - **节点 D（数据层）**: Redis, PostgreSQL
 - **节点 E（可观测性）**: Prometheus, Grafana, Jaeger, OpenTelemetry Collector
 
@@ -483,14 +483,16 @@ Helm Chart 部署 12 个 Daemon 用户态服务 + 核心模块，分为四个层
 | 内核原子 | 核心模块 | memory | 9004 | 2 |
 | 基础 daemon | 基础设施 | channel_d | 9101 | 2 |
 | 基础 daemon | 基础设施 | monit_d | 9102 | 2 |
-| 基础 daemon | 基础设施 | observe_d | 9103 | 2 |
+| 基础 daemon | 基础设施（0.1.9 M4 退役并入 monit_d） | observe_d | 9103 | 停用 |
 | 业务 daemon | 业务 | llm_d | 9201 | 2 |
 | 业务 daemon | 业务 | tool_d | 9202 | 2 |
 | 业务 daemon | 业务 | market_d | 9203 | 2 |
 | 业务 daemon | 业务 | sched_d | 9204 | 2 |
-| 扩展 daemon | 扩展 | info_d | 9303 | 2 |
+| 扩展 daemon | 扩展（0.1.9 M4 退役并入 monit_d） | info_d | 9303 | 停用 |
 | 扩展 daemon | 扩展 | notify_d | 9304 | 2 |
 | 网关层 | 网关 | gateway_d | 8080/8081/9090 | 3 |
+
+> **注（0.1.9 M4，18→15）**: observe_d / info_d 并入 monit_d、plugin_d 并入 tool_d，Helm values 中对应 `.enabled=false`（模板保留）；旧 `observe.*`/`info.*`/`plugin.*` 命名空间经网关转发至 monit_d/tool_d。完整 helm 取值以 `tools/deploy/kubernetes/helm/values.yaml` 为准。
 
 ### 4.5 生产环境 values-prod.yaml 关键配置
 
@@ -804,18 +806,23 @@ Airymax 采用 5 层 DAG 启动顺序，每层内 daemon 可并行启动，跨�
 
 ```
 Layer 0（基础设施 - 无依赖，并行启动）:
-  ├── monit_d     (监控用户态服务)
-  ├── observe_d   (可观测性用户态服务)
-  ├── info_d      (信息用户态服务)
-  └── notify_d    (通知用户态服务)
+  ├── monit_d     (可观测域用户态服务，0.1.9 M4 吸收 observe/info)
+  ├── notify_d    (通知用户态服务)
+  └── cupolas_d   (安全穹顶 PDP 用户态服务)
 
 Layer 1（核心服务 - 依赖 Layer 0）:
-  ├── sched_d     (调度用户态服务 → 依赖 observe_d)
-  └── channel_d   (通道用户态服务)
+  ├── sched_d     (调度用户态服务 → 依赖 monit_d)
+  ├── channel_d   (通道用户态服务)
+  └── mem_d       (记忆用户态服务)
 
 Layer 2（Agent 服务 - 依赖 Layer 1）:
-  ├── llm_d       (LLM 用户态服务 → 依赖 sched_d)
-  └── tool_d      (工具用户态服务)
+  ├── llm_d       (LLM 用户态服务)
+  ├── think_d     (认知用户态服务)
+  ├── tool_d      (工具用户态服务，0.1.9 M4 吸收 plugin 执行域)
+  ├── hook_d      (Hook 适配壳用户态服务)
+  ├── agent_d     (Agent 执行用户态服务)
+  ├── a2a_d       (跨 Agent 协议用户态服务)
+  └── maths_d     (数学引擎用户态服务)
 
 Layer 3（业务服务 - 依赖 Layer 2）:
   └── market_d    (市场用户态服务)
@@ -970,9 +977,11 @@ readinessProbe:
 
 | Daemon | 超时（秒） | 检查方式 |
 |--------|-----------|---------|
-| monit_d, observe_d, info_d, notify_d | 15 | Unix Socket |
-| sched_d, channel_d | 20 | Unix Socket |
-| llm_d, tool_d | 30 | Unix Socket |
+| monit_d（0.1.9 M4 吸收 observe/info）, notify_d | 15 | Unix Socket |
+| cupolas_d | 20 | Unix Socket |
+| sched_d, channel_d, mem_d | 20 | Unix Socket |
+| llm_d, think_d, tool_d, agent_d | 30 | Unix Socket |
+| hook_d, a2a_d, maths_d | 20 | Unix Socket |
 | market_d | 30 | Unix Socket |
 | gateway_d | 30 | TCP :8080 |
 

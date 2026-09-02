@@ -147,4 +147,4 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 | mem_d | 缓存命中内容不压缩；压缩产物可入缓存复用 |
 | think_d | L3 摘要调用 t1-f fast model（复用既有模型角色） |
 | token_standard | 压缩前后 Token 计数的统一权威（节省率计算） |
-| observe_d | 聚合 A/B 指标（ACR、Token 节省率、TTFT） |
+| monit_d | 聚合 A/B 指标（ACR、Token 节省率、TTFT；0.1.9 M4 吸收 observe_d） |

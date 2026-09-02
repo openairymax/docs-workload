@@ -340,6 +340,8 @@ typedef struct {
 
 下表为 ARE 标准注册的 12 个 daemon 及其方法命名空间。每个 daemon 名对应 `source`/`target` 字段的合法取值（不含 `_d` 后缀的简写形式用于 `method` 命名空间，完整 daemon 进程名含 `_d` 后缀用于 `source`/`target`）。
 
+> **注（0.1.9 M4，18→15 整编）**: 运行时 daemon 清单的权威口径为 [daemons 仓](../../../agentrt/daemons/README.md) 的 15 个稳态（observe/info 并入 monit_d、plugin 并入 tool_d、mcp 从未作为独立 daemon 实现——MCP/A2A 转换位于网关边界）。本表为 ARE 标准方法命名空间的注册档案，行 9 `plugin_d` 执行域现已并入 `tool_d`，其方法经网关 cap registry 旧命名空间转发保留。
+
 | # | daemon 进程名 | 命名空间 | 职责 | 标准方法示例 |
 |---|--------------|---------|------|-------------|
 | 1 | `llm_d` | `llm.*` | 大语言模型调用、Token 计数、成本追踪、响应缓存 | `llm.complete`, `llm.count_tokens`, `llm.list_models`, `llm.health_check` |
@@ -350,7 +352,7 @@ typedef struct {
 | 6 | `a2a_d` | `a2a.*` | Agent-to-Agent 协议适配 | `a2a.send`, `a2a.receive`, `a2a.register_agent`, `a2a.health_check` |
 | 7 | `mcp_d` | `mcp.*` | MCP 协议适配、工具资源暴露 | `mcp.handle_request`, `mcp.list_resources`, `mcp.health_check` |
 | 8 | `hook_d` | `hook.*` | 生命周期钩子注册与触发 | `hook.register`, `hook.unregister`, `hook.trigger`, `hook.health_check` |
-| 9 | `plugin_d` | `plugin.*` | 插件加载/卸载/依赖管理 | `plugin.install`, `plugin.uninstall`, `plugin.list`, `plugin.health_check` |
+| 9 | `plugin_d` | `plugin.*` | 插件加载/卸载/依赖管理（0.1.9 M4 并入 tool_d） | `plugin.install`, `plugin.uninstall`, `plugin.list`, `plugin.health_check` |
 | 10 | `cupolas_d` | `cupolas.*` | 权限裁决、输入净化、审计 | `cupolas.permission_check`, `cupolas.sanitize_input`, `cupolas.audit_query`, `cupolas.health_check` |
 | 11 | `monit_d` | `monit.*` | 指标采集、健康检查、告警 | `monit.heartbeat`, `monit.metrics`, `monit.alert_raise`, `monit.alert_resolve`, `monit.health_check` |
 | 12 | `market_d` | `market.*` | Agent/Skill/Tool/Template 资源管理 | `market.install`, `market.publish`, `market.search`, `market.health_check` |
@@ -594,7 +596,7 @@ Airymax 原生实现：`agentrt/daemons/common/include/service_discovery.h`（sh
 
 ### 9.3 采样
 
-`flags & AIRY_IPC_F_TRACE_SAMPLED` 表示该 trace 已被采样，observe_d 据此决定是否采集完整 span。未采样的 trace 仅记录必要的日志（INFO 级），减少开销。
+`flags & AIRY_IPC_F_TRACE_SAMPLED` 表示该 trace 已被采样，可观测域宿主 `monit_d`（0.1.9 M4 起吸收原 observe_d）据此决定是否采集完整 span。未采样的 trace 仅记录必要的日志（INFO 级），减少开销。
 
 ### 9.4 一致性要求
 

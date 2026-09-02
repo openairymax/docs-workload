@@ -549,22 +549,27 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ## 七、附录
 
-### A. Daemon 服务完整列表（12 个）
+### A. Daemon 服务完整列表（15 个，0.1.9 M4 整编稳态）
+
+> 0.1.9 M4（18→15）：`observe_d`/`info_d` 并入 `monit_d`（可观测域），`plugin_d` 并入 `tool_d`（执行域）；旧命名空间经 gateway cap registry 保留转发。
 
 | 服务 | 功能 |
 |------|------|
-| gateway_d | API 网关（MCP/A2A/OpenAI 兼容协议） |
+| gateway_d | API 网关（唯一进程边界：HTTP / WS / SSE / MCP / A2A / OpenAI ↔ JSON-RPC 翻译；零业务逻辑） |
 | llm_d | LLM 推理代理（缓存/计费/多 Provider 路由） |
-| tool_d | 工具调用代理（注册/执行/验证） |
-| market_d | 市场/注册表服务（Agent/Skill 注册安装） |
-| sched_d | 任务调度服务 |
-| monit_d | 监控服务（指标/追踪/告警） |
-| channel_d | 通道服务 |
-| observe_d | 观测服务 |
-| notify_d | 通知服务 |
-| info_d | 信息服务 |
-| hook_d | 钩子服务（事件处理与系统钩子） |
-| plugin_d | 插件服务（外部插件管理） |
+| tool_d | 工具执行（注册/沙箱执行/验证；0.1.9 M4 吸收 plugin 执行域） |
+| sched_d | 任务调度服务（DAG 图 + roadmap 蓝图三级路由） |
+| market_d | 市场/注册表服务（Agent/Skill 分发安装） |
+| monit_d | 可观测域服务（指标/告警/系统信息；0.1.9 M4 吸收 observe/info） |
+| channel_d | 数据面应用级通道服务 |
+| notify_d | 事件扇出 pub/sub 通知服务 |
+| hook_d | Hook 挂点 IPC 适配壳（核心在 atoms/coreloopthree） |
+| mem_d | 持久化记忆服务（mem.*，JSONL + 混合检索） |
+| agent_d | Agent 执行引擎（本地生命周期 + 执行循环） |
+| a2a_d | 跨 Agent（A2A）协议服务 |
+| think_d | 认知服务面（双思考 / GRAD） |
+| cupolas_d | Cupolas 安全穹顶（PDP：策略裁定/版本/回滚） |
+| maths_d | 数学引擎（纯 C 数值 + Python 符号后端） |
 
 ### B. 协议适配层完整列表（9 种）
 

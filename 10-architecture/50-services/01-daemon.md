@@ -1,6 +1,6 @@
 # Airymax Daemon 模块系统架构与使用指南
 > **文档定位**：Airymax Daemon 模块系统架构与使用指南\
-> **最后更新**：2026-08-19
+> **最后更新**：2026-09-02
 
 ---
 
@@ -12,7 +12,7 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 
 ## 服务清单
 
-> **注**: 本文档 V7.0 原列 6 个核心服务。经源码审计确认实际存在 **12 个独立服务进程**（详见 TERMINOLOGY.md v3.0 裁决 #4，P4.8.2 补遗新增 hook_d / plugin_d）。以下为完整清单：
+> **注**: 本文档 V7.0 原列 6 个核心服务。经源码审计确认实际存在 **12 个独立服务进程**（TERMINOLOGY.md v3.0 裁决 #4，P4.8.2 补遗新增 hook_d / plugin_d）。0.1.9 M4 整编（18→15）后稳态为 **15 个独立服务进程**：observe_d/info_d 并入 monit_d（可观测域）、plugin_d 并入 tool_d（执行域），新增 maths_d；完整权威清单见 [daemons 仓](../../../agentrt/daemons/README.md)。以下为 0.1.9 稳态清单：
 
 | 服务 | 端口 (TCP) | Unix Socket | 功能 |
 |------|-----------|-------------|------|
@@ -20,19 +20,17 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 | **llm_d** | — | $AIRY_HOME/run/llm.sock | 大语言模型推理服务，支持 OpenAI/Anthropic/Google/DeepSeek/本地模型 |
 | **think_d** | — | $AIRY_HOME/run/think.sock | 双思考（Dual Think）服务：t2 慢思考 + t1-f 快思考 + t1-p 领域思考，GCCP 与 GRAD 裁决 |
 | **agent_d** | — | $AIRY_HOME/run/agent.sock | Agent 执行体调度：spawn/invoke/reap，Python/Rust 双语言 runner |
-| **tool_d** | — | $AIRY_HOME/run/tool.sock | 工具注册、发现、执行管理，沙箱执行、超时控制、权限验证（ACL 最小权限） |
+| **tool_d** | — | $AIRY_HOME/run/tool.sock | 工具注册、发现、执行管理，沙箱执行、超时控制、权限验证（ACL 最小权限）；（0.1.9 M4 吸收 plugin 执行域：dlopen 插件加载/状态机/权限校验，plugin_* 方法注册于 tool 命名空间） |
 | **market_d** | — | $AIRY_HOME/run/market.sock | Agent/Skill 应用市场，注册、搜索、安装、版本管理 |
 | **sched_d** | — | $AIRY_HOME/run/sched.sock | 智能任务调度与负载均衡，轮询、加权、优先级队列、ML 调度 |
-| **monit_d** | HTTP:9090 | $AIRY_HOME/run/monit.sock | 系统监控与告警，OpenTelemetry 兼容格式 |
+| **monit_d** | HTTP:9090 | $AIRY_HOME/run/monit.sock | 可观测域服务（0.1.9 M4 吸收 observe/info）：Prometheus /metrics、指标采集、系统信息查询、告警（OpenTelemetry 兼容） |
 | **channel_d** | — | $AIRY_HOME/run/channel.sock | 通道服务，跨组件通信通道管理 |
-| **observe_d** | — | $AIRY_HOME/run/observe.sock | 观测服务，系统状态观测与数据采集 |
 | **notify_d** | — | $AIRY_HOME/run/notify.sock | 通知服务，事件通知与消息推送 |
-| **info_d** | — | $AIRY_HOME/run/info.sock | 信息服务，元数据查询与系统信息暴露 |
-| **cupolas_d** | — | $AIRY_HOME/run/cupolas.sock | 安全穹顶服务（LLM/工具/信息安全隔离与护栏） |
+| **cupolas_d** | — | $AIRY_HOME/run/cupolas.sock | 安全穹顶服务（PDP：策略裁定/版本/回滚；LLM/工具/信息安全隔离与护栏） |
 | **mem_d** | — | $AIRY_HOME/run/mem.sock | 记忆服务：记录 CRUD + 向量检索（mem.jsonl 持久化） |
 | **a2a_d** | — | $AIRY_HOME/run/a2a.sock | Agent-to-Agent 协作协议服务 |
-| **hook_d** | — | $AIRY_HOME/run/hook.sock | 全局 Hook 生命周期管理：注册、触发、卸载、审计；支持 8 种 Hook 类型（PRE/POST_EXEC、PRE/POST_LLM、PRE/POST_TOOL、ON_ERROR、ON_MEMORY_EVOLVE）；按优先级顺序执行，聚合决策（ABORT>RETRY>MODIFY>SKIP>CONTINUE）；PRE 阶段安全护栏前置拦截；委托 hook_registry/hook_executor/hook_interceptor/hook_timeout 模块化实现 |
-| **plugin_d** | — | $AIRY_HOME/run/plugin.sock | 动态插件加载/卸载/生命周期管理：通过 dlopen/dlsym 加载动态库，状态机 UNLOADED→LOADED→INITIALIZED→RUNNING→ERROR/DISABLED；支持 4 种插件类型（TOOL_PROVIDER、PROTOCOL_ADAPTER、MEMORY_PROVIDER、HOOK_EXTENSION）；线程安全注册表（读写锁，最大 64 插件）；启动时自动扫描 ecosystem/plugins/ 经权限校验后加载 |
+| **hook_d** | — | $AIRY_HOME/run/hook.sock | Hook 挂点 IPC 适配壳（M3 拆库后仅链 `airy_coreloop_hooks`，不再链认知引擎）：hook.* 方法面转发至 atoms/coreloopthree/src/hook/ 的拦截机制；8 种 Hook 类型、优先级与聚合决策实现均在核心库 |
+| **maths_d** | — | $AIRY_HOME/run/maths.sock | 数学引擎：纯 C 递归下降数值求值 + 可选 Python 符号后端（solve/求导/积分/矩阵等） |
 
 > **注**：Unix socket 路径统一为 `$AIRY_HOME/run/<ns>.sock`（`$AIRY_HOME` 解析见下节"运行时根目录布局"）。
 
@@ -44,13 +42,13 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 
 ```
 $AIRY_HOME/
-├── bin/        # 可执行文件：16 个 *_d daemon、gateway_d、airy_cli、agentrt-tui、airymaxrt
+├── bin/        # 可执行文件：15 个 *_d daemon、airy_cli、agentrt-tui、airymaxrt
 ├── lib/        # 静态库与运行模块（agentrt/airymax_agents/markets/openlab/cmake）
 ├── include/    # 安装头文件（agentrt/agentos/airymax/cupolas）
 ├── share/      # 文档与许可证
 ├── scripts/    # 运维脚本（install.sh 等）
 ├── config/     # 配置：model.yaml、secrets.env、install.env、permission_rules.yaml、agentrt.yaml
-├── run/        # 运行时易失数据：Unix socket ×16 + pid 文件（可安全删除，重启重建）
+├── run/        # 运行时易失数据：Unix socket ×15 + pid 文件（可安全删除，重启重建）
 ├── logs/       # 全部日志：<ns>_d.log、agent_<id>.log、airy_cli.log、airymaxrt.log、agentrt-tui.log
 ├── data/       # 持久化数据（唯一真相源）：
 │   ├── agentrt/
@@ -89,7 +87,7 @@ $AIRY_HOME/
 | svc_logger.h/c | 统一日志接口 | 100% |
 | platform.h | 跨平台抽象层 | 100% |
 
-> **注**: hook_d 与 plugin_d 当前仅完成 IPC Bus 通道引导（`daemon_bootstrap_ipc_start`），未通过 `method_dispatcher_register` 注册具名 JSON-RPC 方法处理器，故 method_dispatcher / param_validator 使用率为 8/12。这两个 daemon 的本地 C 层服务 API（`hook_service_*` / `plugin_service_*`）已完整实现，RPC 方法暴露为后续补全项（P4.8.2 已记录）。
+> **注（历史快照，P4.8.2）**: 早期 hook_d / plugin_d 仅完成 IPC Bus 通道引导（`daemon_bootstrap_ipc_start`），未注册具名 JSON-RPC 方法处理器，故公共库使用率按当时 12 daemon 口径计为 8/12。0.1.9 M3/M4 后 hook_d 已注册 hook.* 方法面（gateway cap registry 白名单为凭），plugin.* 方法面并入 tool_d 以 `plugin_*` 注册；比率栏为历史口径，不再反映 15 daemon 稳态。
 
 ---
 
@@ -171,6 +169,7 @@ echo '{"jsonrpc":"2.0","method":"health_check","id":1}' \
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| V9.0 | 2026-09-02 | 0.1.9 M4 整编（18→15）：observe_d/info_d 并入 monit_d（可观测域单点）、plugin_d 并入 tool_d（执行域单点，plugin_* 方法随迁）；新增 maths_d；hook_d 按 M3 拆库表述为薄壳（仅链 airy_coreloop_hooks）；socket/bin 计数同步 15 |
 | V8.0 | 2026-07-04 | P4.8.2 补遗：daemon 清单从 10 个修正为 12 个，新增 hook_d（全局 Hook 生命周期管理，8 种 Hook 类型）与 plugin_d（动态插件加载/卸载，4 种插件类型）的完整架构说明；公共库使用率同步更新为 8/12 |
 | V7.0 | 2026-04-06 | 生产级优化：统一响应宏、参数验证集成、代码风格标准化 |
 | V6.0 | 2026-04-05 | V6 全面检查通过 (S+/96.5分) |

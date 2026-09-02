@@ -118,7 +118,7 @@ mem.cache 条目（复用 records[] 存储，type=cache）：
 
 ### 3.7 命中率遥测
 
-`mem.cache_stats` 输出 `hit_rate`（命中/总查询），供观察面（observe_d）聚合；命中率低于阈值（默认 0.3）时提示缓存配置需调整（阈值/容量），但不自动变更（防抖动）。
+`mem.cache_stats` 输出 `hit_rate`（命中/总查询），供观察面（monit_d，0.1.9 M4 吸收 observe_d）聚合；命中率低于阈值（默认 0.3）时提示缓存配置需调整（阈值/容量），但不自动变更（防抖动）。
 
 ---
 
@@ -215,6 +215,6 @@ ledger.entry（append-only，每条目一行）：
 | mem_d | 复用存储引擎与哈希索引，扩展 `mem.cache_*` 命名空间 |
 | token_standard | 台账与预算的唯一 Token 计数权威 |
 | think_d | 压缩决策消费 ledger.window 数据；GRAD 计划的 token 计入台账 |
-| observe_d | 聚合缓存命中率与台账统计，输出可观测性面板 |
+| monit_d | 聚合缓存命中率与台账统计，输出可观测性面板（0.1.9 M4 吸收 observe_d） |
 | llm_d | 推理结果写入缓存（cache_put）与台账（append） |
 | channel_d | 语义缓存/台账服务经既有 IPC 通道访问（A-IPC 契约） |

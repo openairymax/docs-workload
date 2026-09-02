@@ -37,17 +37,20 @@
 | Daemon | 命名空间 | 方法示例 |
 |--------|---------|---------|
 | llm_d | `llm.` | `llm.complete`、`llm.complete_stream`、`llm.list_models` |
-| tool_d | `tool.` | `tool.register`、`tool.list`、`tool.get`、`tool.execute` |
+| tool_d | `tool.` | `tool.register`、`tool.list`、`tool.get`、`tool.execute`（0.1.9 M4 吸收 `plugin.*`：`plugin.load`、`plugin.execute` 等仍经网关转发至 tool_d） |
 | sched_d | `sched.` | `sched.register_agent`、`sched.schedule_task`、`sched.get_stats`、`sched.health_check` |
 | market_d | `market.` | `market.register_agent`、`market.search_agents`、`market.install_agent`、`market.register_skill`、`market.search_skills`、`market.health_check` |
-| monit_d | `monit.` | `monit.record_metric`、`monit.get_metrics`、`monit.trigger_alert`、`monit.get_alerts`、`monit.health_check`、`monit.generate_report` |
+| monit_d | `monit.` | `monit.record_metric`、`monit.get_metrics`、`monit.trigger_alert`、`monit.get_alerts`、`monit.health_check`、`monit.generate_report`（0.1.9 M4 吸收 `observe.*`/`info.*`：`observe.record_metric`、`info.system` 等仍经网关转发至 monit_d） |
 | gateway_d | `gateway.` | `gateway.forward`（已规范） |
 | hook_d | `hook.` | `hook.register`、`hook.trigger`、`hook.list` |
 | channel_d | `channel.` | `channel.send`、`channel.receive`、`channel.list` |
-| notify_d | `notify.` | `notify.send`、`notify.subscribe`、`notify.unsubscribe` |
-| observe_d | `observe.` | `observe.start`、`observe.stop`、`observe.get_trace` |
-| info_d | `info.` | `info.get_version`、`info.get_config`、`info.health_check` |
-| plugin_d | `plugin.` | `plugin.load`、`plugin.unload`、`plugin.list` |
+| notify_d | `notify.` | `notify.publish`、`notify.subscribe`、`notify.unsubscribe` |
+| mem_d | `mem.` | `mem.write`、`mem.search`、`mem.get`、`mem.evolve` |
+| agent_d | `agent.` | `agent.run`、`agent.run_stream`、`agent.spawn`、`agent.cancel` |
+| a2a_d | `a2a.` | `a2a.register_agent`、`a2a.discover_agents`、`a2a.send_message` |
+| think_d | `think.` | `think.process`、`think.orchestrate` |
+| cupolas_d | `cupolas.` / `policy.` | `cupolas.check_permission`、`policy.load`、`policy.activate`、`policy.rollback` |
+| maths_d | `maths.` | `maths.eval`（数学求值） |
 
 ### 2.2 跨 daemon 共享方法处理
 
