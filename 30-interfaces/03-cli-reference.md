@@ -44,7 +44,7 @@ agentrt <command> <subcommand> [options] [arguments]
 
 ## 1.1 交互式产品 CLI（airy_cli）
 
-> **新增**（0.1.1 框架化改造）：`airy_cli` 是 AgentRT 的**交互式产品入口**，实现"用户自然语言大任务指令 → GCCP 意图完备确认 → 工作大厅 → agent_d 驱动真实 agent"的完整产品闭环。由 `agentrt/tools/airy_cli` 构建，CMake 选项 `BUILD_CLI`（默认 ON）。
+> **新增**（0.1.1 框架化改造）：`airy_cli` 是 AgentRT 的**交互式产品入口**，实现"用户自然语言大任务指令 → 认知规划（gateway → think_d）→ 任务提交（gateway → sched_d）→ 执行与结果回灌"的完整产品闭环。0.1.9 M1-1c（引擎壳化）后，CLI 不再进程内持有本地工作大厅/认知引擎，任务规划与执行全量经 gateway 派发至 daemon 服务面。由 `agentrt/tools/airy_cli` 构建，CMake 选项 `BUILD_CLI`（默认 ON）。
 
 ### 用法
 
@@ -62,19 +62,21 @@ agentrt <command> <subcommand> [options] [arguments]
 
 ```
 用户自然语言大任务指令
-  → GCCP 意图完备确认（推理 + 向用户询问四问：终点/起点/卡点/受众）
-  → 认知管线规划（Phase 0-1）
-  → Plan → TaskFlow DAG 适配
-  → 工作大厅提交 / 看板轮询 / 结果获取
-  → agent_d 驱动 ecosystem/agents 真实执行
+  → 推理语言标准化（gateway → think_d lang_process，语言约束注入）
+  → 蓝图三级路由判定（gateway → sched_d sched.plan，L2 语义缓存 sched_d 持有）
+  → 认知规划（gateway → think_d think.process；GCCP 意图确认两段式交互）
+  → 提交（plan → gateway → sched_d，唯一执行通路）
+  → 任务看板轮询 / 等待（sched_d）
+  → 结果渲染与执行结果回灌（sched.absorb）
 ```
 
 ### 降级行为
 
 | 依赖 | 不可用时的行为 |
 |------|---------------|
-| `llm_d` 守护进程 | GCCP 降级为启发式确认（固定四问，`status=DEGRADED`） |
-| `agent_d` 守护进程 | 工作大厅返回 `AIRY_EUNAVAILABLE`，任务图走降级路径 |
+| gateway（think/sched 等服务面入口） | 任务规划/提交/查询显式报错并给出可执行提示（"网关不在线（host:port），请运行 airymaxrt 启动服务"）；不伪造数据、无本地引擎降级 |
+| `think.lang_process` | 静默降级：语言约束缺失不阻塞对话主流程 |
+| `sched_d` | 任务提交/看板查询显式报错（本地 hall 降级已随 M1-1c 退役） |
 
 **机制/策略分离**：CLI 是产品层（交互策略），agentrt 是机制层。
 
@@ -89,7 +91,7 @@ agentrt <command> <subcommand> [options] [arguments]
 | `[For Thee]` | 青 | 用户（操作者）输入，`›` 前缀 |
 | `[Super Agent]` | 绿 | agentrt 本体：最终答复与决策 |
 | `[Dual Think]` | 黄 | 双思考系统轨迹：GCCP/蓝图路由；按思考链细分 `[Dual Slow Think]`(t2) / `[Dual Fast Think]`(t1-f) / `[Dual Prof Think]`(t1-p) |
-| `[Sub xxx Agent]` | 品红 | 子代理与执行体：`think_d`/`cognition`/`DAG`/`sched_d`/`hall` 等，`◇` 前缀 |
+| `[Sub xxx Agent]` | 品红 | 子代理与执行体：`think_d`/`sched_d`/`lang` 等服务面，`◇` 前缀 |
 
 **渲染约定**：
 
