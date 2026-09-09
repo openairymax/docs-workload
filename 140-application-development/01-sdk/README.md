@@ -67,10 +67,6 @@ ChatClient  // OpenAI 兼容
 - Go: `agentrt.CognitionClient`
 - TypeScript: `agentrt.cognition.CognitionClient`
 
-## 3. 修复任务
-
-详见 [0.1.1详细任务清单](../../../docs-closed/agentrt/_design_0.1.1/03-detailed-task-list.md) P0.21（SDK 标准化，32h）
-
 ---
 
 <div align="center">

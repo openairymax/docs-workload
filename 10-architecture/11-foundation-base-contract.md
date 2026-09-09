@@ -1,7 +1,7 @@
 # 基石底座契约（Foundation Base Contract）
 
 > 状态：生效（v0.1.3，2026-08-23）
-> 适用范围：AirymaxRT 用户态工程（`agent-workload/agentrt`）
+> 适用范围：AirymaxRT 用户态工程（agentrt 运行时仓库及其叶子仓库）
 
 ## 1. 定位
 

@@ -97,10 +97,6 @@ _Static_assert(sizeof(struct airy_ipc_msg_hdr) == 128,
 - 应用层 IPC 统一采用 [SC] SSoT `struct airy_ipc_msg_hdr`（128 字节固定头，规范优先）
 - 内核↔应用层通过桥接层转换
 
-## 3. 修复任务
-
-详见 [0.1.1详细任务清单](../../../docs-closed/agentrt/_design_0.1.1/03-detailed-task-list.md) P0.22（IPC Bus 规范化，16h）
-
 ---
 
 <div align="center">

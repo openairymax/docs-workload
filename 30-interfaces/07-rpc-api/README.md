@@ -80,10 +80,6 @@ method_dispatcher_register(disp, "complete", handler_complete);
 
 第三方可基于本文档独立实现兼容 daemon。
 
-## 3. 修复任务
-
-详见 [0.1.1详细任务清单](../../../docs-closed/agentrt/_design_0.1.1/03-detailed-task-list.md) P0.24（JSON-RPC 命名空间规范，16h）
-
 ---
 
 <div align="center">

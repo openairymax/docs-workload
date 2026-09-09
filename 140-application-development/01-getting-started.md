@@ -38,7 +38,7 @@ sudo apt update && sudo apt install -y \
 git clone https://atomgit.com/openairymax/agentrt.git
 cd agentrt
 
-# 源外构建（BAN-33 强制要求）
+# 源外构建（构建产物保留在源码树之外，便于清理与隔离）
 cmake -B ../agentrt-build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build ../agentrt-build --parallel $(nproc)
 ```
