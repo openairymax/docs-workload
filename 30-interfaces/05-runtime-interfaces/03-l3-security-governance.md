@@ -241,7 +241,7 @@ ARE 系统调用按职责划分为 5 类，每类对应一组 syscall 号段。�
 
 | 环 | 宏 | 特权层级 | 调用来源 | 可用 syscall |
 |----|----|----------|----------|--------------|
-| Ring 0 | `ARE_RING_KERNEL` | 最高 | 微内核自身、cupolas_d 权限裁决 | 全部 syscall（含 admin 类） |
+| Ring 0 | `ARE_RING_KERNEL` | 最高 | 微核心（CoreKern）自身、cupolas_d 权限裁决 | 全部 syscall（含 admin 类） |
 | Ring 1 | `ARE_RING_DAEMON` | 高 | ARE 标准注册的 12 个 daemon | 除 admin 外的全部 syscall |
 | Ring 2 | `ARE_RING_AGENT` | 中 | 普通用户态 Agent | 任务、记忆、会话、技能执行（不含 admin） |
 | Ring 3 | `ARE_RING_UNTRUSTED` | 最低 | 第三方插件、不可信代码、用户上传脚本 | 仅只读查询与受限工具执行 |

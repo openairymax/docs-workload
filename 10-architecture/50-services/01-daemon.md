@@ -55,7 +55,7 @@ $AIRY_HOME/
 │   │   ├── memory/        # 记忆记录 mem.jsonl（mem_d）
 │   │   ├── hall/          # 任务大厅事件流 <tenant>/<task>/<cat>/events.json
 │   │   ├── state/         # 任务看板状态 work_hall_state.json（work_hall 写入 / gateway hall.board 读取）
-│   │   ├── heapstore/     # 堆式运行时数据持久化根（heapstore 内核/服务/注册/追踪/日志）
+│   │   ├── heapstore/     # 运行时数据存储层根（heapstore 内核/服务/注册/追踪/日志）
 │   │   ├── roadmap/       # 蓝图调度 L2 语义缓存 l2_semantic_cache.json
 │   │   ├── cli/           # CLI/TUI 命令历史
 │   │   └── workspaces/    # 双思考/任务隔离工作区快照（workspace.c）

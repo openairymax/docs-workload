@@ -60,7 +60,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 | 术语 | 简要定义 | 来源 |
 |------|---------|------|
 | 系统调用 (Syscall) | 用户态进入内核的唯一入口 | 本规范 |
-| MicroCoreRT 微核心/原子核心 (MicroCoreRT/CoreKern) | 只提供不可再分原子机制的最小化内核：IPC、内存管理、任务调度、时间服务 | [架构设计原则](../../10-architecture/00-architectural-principles.md) |
+| 微核心 (CoreKern)（历史概念名 MicroCoreRT） | 只提供不可再分原子机制的最小化内核：IPC、内存管理、任务调度、时间服务 | [架构设计原则](../../10-architecture/00-architectural-principles.md) |
 | TraceID | 分布式追踪的唯一标识 | [日志打印规范](../../50-engineering-standards/10-coding-style/coding_conventions.md) |
 
 ---

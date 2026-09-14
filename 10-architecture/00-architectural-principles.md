@@ -303,7 +303,7 @@ Airymax 将《论系统工程》的整体观、层次观、优化观应用于智
 |------|------|---------|
 | **体系并行论** | 认为智能从多个独立体系的并行运作中涌现的理论框架，在 Airymax 中实例化为五维正交系统 | Multibody Cybernetic Intelligent System |
 | **五维正交** | 体系并行论在 Airymax 中的具体实例，包含系统观、内核观、认知观、工程观、设计美学五个独立且正交的维度 | Five-Dimensional Orthogonal System |
-| **原子核心** | 不可再分的微核心基础：IPC、内存管理(含池化/守卫/OOM)、任务调度、时间服务，以及可观测性、错误处理共六大子系统 | corekern |
+| **微核心** | 不可再分的微核心基础：IPC、内存管理(含池化/守卫/OOM)、任务调度、时间服务，以及可观测性、错误处理共六大子系统（旧称"原子核心"已停用） | corekern |
 | **认知循环运行时** | 三层认知循环——认知层→执行层→记忆层的认知-行动运行时 | CoreLoopThree |
 | **记忆卷载** | 四层递进式记忆系统：原始卷→特征层→结构层→模式层 | MemoryRovol |
 | **安全穹顶** | 七大子系统的纵深防御：Guards 守卫、Permission 权限裁决、Sanitizer 输入净化、Audit 审计追踪、Workbench 虚拟工作台、Security Vault 安全金库、Network Security 网络安全 | cupolas |

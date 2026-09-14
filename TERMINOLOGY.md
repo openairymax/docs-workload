@@ -3,7 +3,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 # Airymax 统一术语表
 > **文档定位**：Airymax 统一术语表\
-> **最后更新**：2026-06-25\
+> **最后更新**：2026-09-13（0.1.16 术语定版）\
 > **上级文档**：[Airymax Documentation Center — 文档中心](README.md)
 
 ---
@@ -33,11 +33,11 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **业界定义**: Inter-Process Communication，操作系统提供的机制，允许不同进程之间交换数据与信号。常见实现包括管道、消息队列、共享内存、信号量、套接字等。
 
-**Airymax 使用上下文**: Airymax 微核心（CoreKern/MicroCoreRT）的核心机制之一，承载用户态服务（Daemon）之间、Agent 与内核之间的消息传递。
+**Airymax 使用上下文**: Airymax 微核心（CoreKern）的核心机制之一，承载用户态服务（Daemon）之间、Agent 与内核之间的消息传递。整个 Airymax 的进程间通信统一采用 A-IPC 设计（见《统一 A-IPC 设计》）。
 
 **系统内代码**: `airy_ipc_*`
 
-**参见**: CoreKern（原子核心）、AirymaxSyscall（系统调用层）、Daemon（用户态服务进程）
+**参见**: CoreKern（微核心）、Atoms（微核心系统层）、AirymaxSyscall（系统调用层）、Daemon（用户态服务进程）
 
 ---
 
@@ -91,7 +91,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **Airymax 使用上下文**: Airymax 微核心架构的设计原则之一，各 Daemon 服务运行于独立进程，通过 IPC 通信，资源与权限相互隔离，与 Sandbox、Cupolas 协同构成纵深防御。
 
-**参见**: Daemon（用户态服务进程）、Sandbox（沙箱）、Cupolas（安全穹顶）、MicroCoreRT（微核心）
+**参见**: Daemon（用户态服务进程）、Sandbox（沙箱）、Cupolas（安全穹顶）、CoreKern（微核心）
 
 ---
 
@@ -125,7 +125,19 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **系统内代码**: `airy_sys_*`
 
-**参见**: MicroCoreRT（微核心）、IPC
+**参见**: CoreKern（微核心）、Atoms（微核心系统层）、IPC
+
+---
+
+### Atoms / 微核心系统层
+
+**定义**: AirymaxRT 的微核心系统层源码区，聚合微核心（CoreKern）及其上方的原子能力模块（系统调用层 AirymaxSyscall、三层认知循环 CoreLoopThree、任务流引擎 TaskFlow 等）。本层只提供机制，不含业务策略。
+
+**标准名称**: 微核心系统层 (Atoms)
+
+**代码目录**: `agentrt/atoms/`
+
+**参见**: CoreKern（微核心）、AirymaxSyscall（系统调用层）、CoreLoopThree（三层认知循环）、TaskFlow（任务流引擎）
 
 ---
 
@@ -139,6 +151,18 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
+### Commons / 统一基础库
+
+**定义**: AirymaxRT 全仓共享的统一基础库源码区，承载数据结构、算法、统一错误码、IPC 客户端封装等跨模块公共实现。工程铁律：OS 屏蔽与通用轮子统一收敛于本库，本库须委托既有成熟实现、不得自研重复轮子；微核心（CoreKern）不得依赖本库。
+
+**标准名称**: 统一基础库 (Commons)
+
+**代码目录**: `agentrt/commons/`
+
+**参见**: CoreKern（微核心）、Daemons（用户态服务层）、ErrorCodeSystem（统一错误码体系）、IPC（进程间通信）
+
+---
+
 ### Contract / 契约
 
 **定义**: 机器可读的能力描述文件，定义 Agent 或 Skill 的接口、能力、权限等元数据。采用 JSON Schema 格式。
@@ -147,19 +171,21 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
-### CoreKern / 原子核心
+### CoreKern / 微核心
 
 **定义**: Airymax 微核心中不可再分的基础内核实现，承载 IPC、内存管理、任务调度、时间服务、OOM 处理、可观测性等原子机制。是体系并行论中基础体 (Base Body) 的具象实现。
 
-**标准名称**: 原子核心 (CoreKern)
+**标准名称**: 微核心 (CoreKern)
 
-> **注**: CoreKern 是标准模块名（对应目录 `corekern/`）。MicroCoreRT（微核心）是其架构概念层名称，描述"极简内核抽象层"的设计理念，两者共享同一目录和代码前缀，并非独立模块。详见下方 MicroCoreRT 条目。
+**旧称/禁止使用**: "原子核心"
+
+> **注**: CoreKern 是标准模块名（对应目录 `corekern/`，隶属微核心系统层 `atoms/`）。MicroCoreRT 是其历史架构概念层名称（0.1.16 术语定版：标准中文名「微核心」归 CoreKern），两者共享同一目录和代码前缀，并非独立模块。详见下方 MicroCoreRT 条目。
 
 **系统内代码**: `airy_core_*`
 
 **代码目录**: `agentrt/atoms/corekern/`
 
-**参见**: MicroCoreRT（微核心，架构概念层）、IPC、AirymaxSyscall（系统调用层）
+**参见**: MicroCoreRT（微核心运行时，历史概念名）、Atoms（微核心系统层）、IPC、AirymaxSyscall（系统调用层）
 
 ---
 
@@ -199,6 +225,20 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
+### Daemons / 用户态服务层
+
+**定义**: AirymaxRT 的用户态服务层源码区，承载全部业务策略实现：15 个 `*_d` 用户态服务进程（见附录 A）。所有业务功能均在本层实现；内核机制仅被本层服务面访问；客户端（CLI/TUI/外部）访问业务功能一律经 Gateway，禁止直连 daemon。
+
+**标准名称**: 用户态服务层 (Daemons)
+
+> **注**: §二的「Daemon / 用户态服务进程」是进程级概念；本条目是源码区级术语，二者对应。
+
+**代码目录**: `agentrt/daemons/`
+
+**参见**: Daemon（用户态服务进程）、Gateway（系统协议网关层）、Service Isolation（服务隔离）
+
+---
+
 ### ErrorCodeSystem / 统一错误码体系
 
 **定义**: Airymax 采用双错误码体系：
@@ -228,9 +268,27 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
-### HeapStore / 数据分区存储
+### Gateway / 系统协议网关层
 
-**定义**: Airymax 的结构化数据分区持久层，支持日志、追踪、会话、Agent、Skill、内存、Token、IPC 等多数据分区的批量写入与熔断保护。
+**定义**: AirymaxRT 的系统协议网关层，唯一进程边界：将 HTTP / WS / SSE / Stdio / MCP / A2A / OpenAI 等外部协议翻译为 JSON-RPC 2.0 并派发到用户态服务层，零业务逻辑。所有客户端（CLI/TUI/外部）访问业务功能必须经本层，禁止绕过 gateway 直连 daemon。
+
+**标准名称**: 系统协议网关层 (Gateway)
+
+> **辨析**: Gateway（系统协议网关层）是源码区级术语，对应 `gateway_d` 进程与 `agentrt/gateway/` 目录；Protocols（协议适配层）是协议抽象/适配框架（`agentrt/protocols/`），为 Gateway 与各服务提供协议编解码能力，两者不是同一概念。
+
+**代码目录**: `agentrt/gateway/`
+
+**参见**: Daemon（用户态服务进程）、Daemons（用户态服务层）、Protocols（协议适配层）、JSON-RPC 2.0
+
+---
+
+### HeapStore / 运行时数据存储层
+
+**定义**: Airymax 的运行时数据存储层，提供结构化数据分区持久能力，支持日志、追踪、会话、Agent、Skill、内存、Token、IPC 等多数据分区的批量写入与熔断保护。
+
+**标准名称**: 运行时数据存储层 (HeapStore)
+
+**旧称/禁止使用**: "数据分区存储"、"堆式运行时数据存储"
 
 **系统内代码**: `airy_heapstore_*`
 
@@ -314,13 +372,13 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
-### MicroCoreRT / 微核心（架构概念层名称）
+### MicroCoreRT / 微核心运行时（历史概念名）
 
 **定义**: 极简的运行时内核抽象层（用户态微核心，非操作系统内核），只提供最基本的 IPC、内存管理、任务调度、时间管理、可观测性功能。其他功能作为用户态服务实现。名称取自 Micro + Core + RT（Runtime）。
 
 > 注: 这是"微内核风格"的用户态抽象层，不是真正的操作系统内核（不运行在 ring 0，不管理硬件）。
 
-**与 CoreKern 的关系**: MicroCoreRT 是 **CoreKern 的架构概念层名称**，描述"极简内核抽象层"的设计理念。CoreKern 是该理念的具体实现模块（对应目录 `corekern/`，代码前缀 `airy_core_*`）。两者**不是独立模块**，共享同一目录和代码前缀。
+**与 CoreKern 的关系**: MicroCoreRT 是 **CoreKern（微核心）的历史概念层名称**，描述"极简内核抽象层"的设计理念。CoreKern 是该理念的具体实现模块（对应目录 `corekern/`，代码前缀 `airy_core_*`）。两者**不是独立模块**，共享同一目录和代码前缀。0.1.16 术语定版：现行标准中文名「微核心」归 CoreKern，MicroCoreRT 仅作为历史概念名在旧文档解读中使用。
 
 **旧称/禁止使用**: "微内核"、"Microkernel"（不加限定词时易与真正 OS 内核混淆）
 
@@ -328,7 +386,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **代码目录**: `agentrt/atoms/corekern/`（与 CoreKern 同目录）
 
-**参见**: CoreKern（原子核心，标准模块名）、IPC、AirymaxSyscall（系统调用层）、Service Isolation（服务隔离）
+**参见**: CoreKern（微核心，标准模块名）、IPC、AirymaxSyscall（系统调用层）、Service Isolation（服务隔离）
 
 ---
 
@@ -340,7 +398,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **代码目录**: `agentrt/protocols/`
 
-**参见**: Daemon（用户态服务层）
+**参见**: Daemon（用户态服务进程）、Gateway（系统协议网关层）
 
 ---
 
@@ -413,22 +471,26 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 |----------|----------|---------|---------------|
 | 智能体 | Agent | `airy_sys_agent_*` | — |
 | 系统调用层 | AirymaxSyscall | `airy_sys_*` | Syscall Layer |
+| 微核心系统层 | Atoms | 随子模块（`airy_core_*` 等） | — |
 | 认知进化系统 | CognitiveEvolution | `cog_*` | — |
+| 统一基础库 | Commons | `airy_*` 公共件 | — |
 | 契约 | Contract | — | — |
-| 原子核心 | CoreKern | `airy_core_*` | 原子核心（MicroCoreRT 为其架构概念层名称，非独立模块） |
+| 微核心 | CoreKern | `airy_core_*` | 原子核心 |
 | 三层认知循环 | CoreLoopThree | `airy_loop_*` | 第三循环内核、三层循环运行时、三层一体架构 |
 | 安全穹顶 | Cupolas | `cupolas_*` | Cupolas安全模块 |
-| 用户态服务层 | Daemon | `*_d` 进程 | 守护进程、后端服务层 |
+| 用户态服务进程 | Daemon | `*_d` 进程 | 守护进程、后端服务层 |
+| 用户态服务层 | Daemons | 15 个 `*_d` 服务（见附录 A） | 运行时守护进程服务 |
 | 统一错误码体系 | ErrorCodeSystem | `AIRY_E*` | — |
 | 反馈闭环 | Feedback Loop | — | — |
 | 遗忘机制 | Forgetting Engine | `airy_forgetting_*` | — |
-| 数据分区存储 | HeapStore | `airy_heapstore_*` | — |
+| 系统协议网关层 | Gateway | `gateway_d` | API 网关（不加限定词时）、协议网关 |
+| 运行时数据存储层 | HeapStore | `airy_heapstore_*` | 数据分区存储、堆式运行时数据存储 |
 | 进程间通信 | IPC | `airy_ipc_*` | — |
 | 多智能体协作框架 | MAC | `mac_*` | Multi-Agent System |
 | 安全宏体系 | Memory Safety Macro System | `AIRY_MALLOC` 等 | — |
 | 记忆交换算法 | MemorySwap | `airy_memory_swap_*` | — |
 | 记忆卷载 | MemoryRovol | `airy_layer*_*` | 记忆漩涡引擎 |
-| 微核心（概念层） | MicroCoreRT（CoreKern 别称） | `airy_core_*`（与 CoreKern 共享） | 微内核、Microkernel |
+| 微核心运行时（历史概念名） | MicroCoreRT（CoreKern 历史概念名） | `airy_core_*`（与 CoreKern 共享） | 微内核、Microkernel |
 | 协议适配层 | Protocols | — | — |
 | 沙箱 | Sandbox | `airy_sys_sandbox_*` | — |
 | 安全内生设计 | Security by Design | — | — |
@@ -555,7 +617,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 | 服务 | 功能 |
 |------|------|
-| gateway_d | API 网关（唯一进程边界：HTTP / WS / SSE / MCP / A2A / OpenAI ↔ JSON-RPC 翻译；零业务逻辑） |
+| gateway_d | 系统协议网关层（唯一进程边界：HTTP / WS / SSE / MCP / A2A / OpenAI ↔ JSON-RPC 翻译；零业务逻辑） |
 | llm_d | LLM 推理代理（缓存/计费/多 Provider 路由） |
 | tool_d | 工具执行（注册/沙箱执行/验证；0.1.9 M4 吸收 plugin 执行域） |
 | sched_d | 任务调度服务（DAG 图 + roadmap 蓝图三级路由） |

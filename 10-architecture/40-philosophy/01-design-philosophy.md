@@ -49,16 +49,16 @@ Airymax 将这一原则引入 AI Agent 框架设计：
 内核本身，又是一个自相似的分形结构。CoreKern 提供原子机制，CoreLoopThree 与 MemoryRovol 作为内核子系统承载认知与记忆能力，三者共同构成系统的最小完备内核：
 
 ```
-CoreKern（原子核心）  ←  CoreLoopThree（三层认知循环）  ←  MemoryRovol（记忆卷载）
+CoreKern（微核心）  ←  CoreLoopThree（三层认知循环）  ←  MemoryRovol（记忆卷载）
 ```
 
-- **CoreKern（原子核心）**：内核的心脏。仅包含 IPC、内存管理（含池化与守卫）、任务调度、时间服务，以及 OOM 处理、可观测性、错误处理共七个子系统。它的设计哲学是"绝对中立"——不应感知任何具体 Agent 的类型或用途，只提供最纯粹的原子机制。
+- **CoreKern（微核心）**：内核的心脏。仅包含 IPC、内存管理（含池化与守卫）、任务调度、时间服务，以及 OOM 处理、可观测性、错误处理共七个子系统。它的设计哲学是"绝对中立"——不应感知任何具体 Agent 的类型或用途，只提供最纯粹的原子机制。
 
 - **CoreLoopThree（三层认知循环）**：认知-执行-记忆主循环运行时。实现了"认知层 → 执行层 → 记忆层"三层循环，是 Agent 意识流的物理载体。认知层负责意图理解与规划调度，执行层负责具体任务执行，记忆层负责结果写入与检索挂载。三层结构不是随意划分，而是对人类认知周期的最小完备建模。
 
 - **MemoryRovol（记忆卷载）**：四层渐进式记忆系统。从 L1 原始卷 → L2 特征层 → L3 结构层 → L4 模式层，实现从原始经验到可复用规则的逐层提炼。它为 Agent 提供经验的积累、衰减与重组能力，是系统自进化的经验基底。
 
-内核之外，**Cupolas（安全穹顶）**作为独立的安全防护层，提供 Guards、Permission、Sanitizer、Audit、Workbench、Security Vault、Network Security 七大子系统的纵深防御，与内核逻辑解耦。**TaskFlow（任务流引擎）**基于 Pregel BSP 图计算模型编排任务 DAG，**HeapStore（数据分区存储）**提供结构化数据的分区持久化。
+内核之外，**Cupolas（安全穹顶）**作为独立的安全防护层，提供 Guards、Permission、Sanitizer、Audit、Workbench、Security Vault、Network Security 七大子系统的纵深防御，与内核逻辑解耦。**TaskFlow（任务流引擎）**基于 Pregel BSP 图计算模型编排任务 DAG，**HeapStore（运行时数据存储层）**提供结构化数据的分区持久化。
 
 ### 2.3 认知观：认知-执行-记忆三环模型
 
