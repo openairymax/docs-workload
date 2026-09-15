@@ -326,11 +326,11 @@ providers:
     base_url: "https://api.deepseek.com/v1"
     models:
       primary:
-        name: "deepseek-chat"
+        name: "deepseek-flash"
         context_window: 64000
         max_output_tokens: 8192
-        cost_per_1k_input: 0.0014
-        cost_per_1k_output: 0.0028
+        cost_per_1k_input: 0.00015
+        cost_per_1k_output: 0.0006
 
   local:
     type: "local"

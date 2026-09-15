@@ -558,7 +558,7 @@ providers:
     name: deepseek
     api_key: ${DEEPSEEK_API_KEY}
     base_url: https://api.deepseek.com/v1
-    model: deepseek-chat
+    model: deepseek-flash
     max_tokens: 4096
     temperature: 0.7
 
