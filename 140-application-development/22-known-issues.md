@@ -341,19 +341,23 @@ TZ=Asia/Shanghai  # 所有容器统一时区
 如果您遇到本文档未列出的问题：
 
 1. **检查是否为已知问题**: 搜索本页面关键词
-2. **收集诊断信息**:
+2. **收集诊断信息**：
+   在 `airy_cli` 交互模式中采集运行态信息：
    ```bash
-   # 运行诊断工具
-   ./scripts/airy_diagnose.sh > diagnosis_output.txt
+   airy_cli
 
-   # 收集关键日志
-   journalctl -u agentrt-kernel --since "1 hour ago" --no-pager > kernel_logs.txt
+   /status     # 系统整体状态
+   /daemons    # 各 daemon 在线情况
+   /alerts     # 告警列表
+   /metrics    # 观测指标（observe.query_metrics）
+   /stats      # 全部 daemon 运行态统计
    ```
+   如需 Prometheus 格式抓取，可直接访问 `monit_d` 监听端点的 `GET /metrics`。
 3. **提交 Issue**:
    - GitCode Issues: https://gitcode.com/spharx/agentrt/issues/new
    - 邮箱: support@spharx.cn
    - 包含信息：
-     - Airymax 版本 (`agentrt --version`)
+     - Airymax 版本（见仓库根 `VERSION` 文件）
      - 操作系统 (`uname -a`)
      - 复现步骤
      - 期望行为 vs 实际行为

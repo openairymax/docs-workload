@@ -15,34 +15,61 @@
 
 ## 步骤 1: 验证环境
 
-检查网关是否运行以及协议是否可用：
+协议请求全部经 gateway 路由到 daemon，因此先确认产品入口可用、daemon 服务面在线：
 
 ```bash
-agentrt status
-agentrt protocol list
+airy_cli
 ```
 
-预期输出：
-```
-============================================================
-  Airymax 协议适配器
-============================================================
+进入交互模式后输入：
 
-协议          版本     状态      端点
------------------------------------------------------
-JSON-RPC      2.0      active    /jsonrpc
-MCP           1.0      active    /mcp
-A2A           0.3      active    /a2a
-OpenAI        1.0      active    /v1
-OpenJiuwen    1.0      active    /ojiuwen
+```
+/daemons
 ```
 
-测试各协议的连接：
+输出为每个 daemon 一行在线状态，末尾给出汇总：
+
+```
+agent online
+tool online
+...
+gateway online
+online 14/14
+```
+
+网关 HTTP 健康检查端点：
 
 ```bash
-agentrt protocol test jsonrpc
-agentrt protocol test mcp
-agentrt protocol test openai
+curl -s http://localhost:8080/health
+# {"status":"healthy","service":"gateway","version":"..."}
+```
+
+协议入口与其路由目标（网关按「URL 路径 → Content-Type → 请求体」顺序自动检测，无需显式指定协议）：
+
+| 协议 | 入口路径 | 路由目标 |
+|------|---------|---------|
+| JSON-RPC | `POST /` | 能力注册表中的 `<ns>.<method>` |
+| MCP | `/mcp` | 内置工具 → `tool_d` |
+| A2A | `/a2a` | 任务类型 → `sched_d` |
+| OpenAI 兼容 | `/v1/`、`/openai` | `chat/completions` → `llm_d` `complete` |
+
+用真实请求验证各协议通路：
+
+```bash
+# JSON-RPC（POST /，L0 ping）
+curl -s -X POST http://localhost:8080/ \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'
+
+# MCP（路径 /mcp，tools/list）
+curl -s -X POST http://localhost:8080/mcp \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+
+# OpenAI 兼容（路径 /v1/）
+curl -s -X POST http://localhost:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 ---
@@ -52,27 +79,24 @@ agentrt protocol test openai
 ### 安装 SDK
 
 ```bash
-pip install agentrt-toolkit
+pip install agentrt
 ```
 
 ### 发送 JSON-RPC 请求
 
 ```python
 import asyncio
-from agentrt.protocol import ProtocolClient, ProtocolConfig
+from agentrt.protocol import ProtocolClient, ProtocolConfig, ProtocolType
 
 async def main():
     config = ProtocolConfig(
-        base_url="http://localhost:8080",
-        default_protocol="jsonrpc",
+        protocol_type=ProtocolType.JSONRPC,
+        endpoint="http://127.0.0.1:8080",
     )
 
     client = ProtocolClient(config)
 
-    result = await client.send_request(
-        method="ping",
-        params={},
-    )
+    result = await client.send_request("ping", {})
     print(f"响应: {result}")
 
 asyncio.run(main())
@@ -106,9 +130,11 @@ result = await client.detect_protocol(
 print(f"检测到: {result.protocol_type}")  # ProtocolType.MCP
 ```
 
-或使用 CLI：
+或直接以真实请求触发网关自动检测（网关按路径 → Content-Type → 请求体顺序判定）：
 ```bash
-echo '{"model":"gpt-4","messages":[{}]}' | agentrt protocol detect --content-type application/json
+curl -s -X POST http://localhost:8080/ \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"gpt-4o","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
 ---
@@ -183,41 +209,39 @@ asyncio.run(streaming_example())
 
 ## CLI 快速参考
 
+协议相关操作全部通过产品入口 `airy_cli` 完成（交互模式下输入 `/` 命令，命令面见 [CLI 命令参考](../03-cli-reference.md)）：
+
 | 命令 | 说明 |
 |---------|-------------|
-| `agentrt protocol list` | 列出所有可用协议 |
-| `agentrt protocol info jsonrpc` | 显示协议的详细信息 |
-| `agentrt protocol test mcp` | 测试协议连接 |
-| `agentrt protocol detect -c '{"..."}'` | 从内容自动检测协议 |
-| `agentrt protocol send jsonrpc task.submit '{"content":"Hi"}'` | 发送协议消息 |
-| `agentrt protocol stats` | 查看协议统计信息 |
-| `agentrt protocol transform jsonrpc mcp` | 显示转换详情 |
-| `agentrt protocol capabilities openai` | 显示协议支持的能力 |
+| `airy_cli` | 进入交互对话模式（自然语言指令经 gateway 自动路由） |
+| `/daemons` | 查看全部 daemon 在线状态（含 gateway 探活与 `online N/M` 汇总） |
+| `/daemon status [ns...]` | 查看指定 daemon 状态（`ns` 或 `ns_d` 均可，默认全部） |
+| `/stats [ns]` | 查看 daemon 统计（如 `/stats llm`、`/stats monit`） |
+| `/rpc <ns>.<method> [json]` | 直接调用 daemon 方法（如 `/rpc llm.list_models`） |
+| `/models` | 列出 LLM 模型（等价 `/rpc llm.list_models`） |
+| `/tools` | 列出可用工具（等价 `/rpc tool.list_tools`） |
+| `/info` | 系统信息（等价 `/rpc info.system`） |
+| `/metrics` | 查询观测指标 |
 
 ### 使用示例
 
-```bash
-# 查看所有协议
-$ agentrt protocol list
-
-# 获取 OpenAI 协议的详细信息
-$ agentrt protocol info openai
-
-# 测试 MCP 连接（含详细输出）
-$ agentrt protocol test mcp -v
-
-# 从字符串检测协议
-$ agentrt protocol detect -c '{"tools/call":{"name":"search"}}'
-
-# 发送 JSON-RPC 请求
-$ agentrt protocol send jsonrpc ping '{}'
-
-# 查看统计信息
-$ agentrt protocol stats
-
-# 了解 JSON-RPC → MCP 转换
-$ agentrt protocol transform jsonrpc mcp
 ```
+# 查看全部 daemon 在线状态
+/daemons
+
+# 查看指定 daemon 状态与统计
+/daemon status llm
+/stats llm
+
+# 直接调用 daemon 方法
+/rpc llm.list_models
+/rpc tool.list_tools
+
+# 查看观测指标
+/metrics
+```
+
+> 协议的显式选择（list / info / test / detect / send / transform）没有对应的 CLI 命令：网关对每个请求按「路径 → Content-Type → 请求体」自动检测协议。需要验证某条协议通路时，直接向对应端点发起真实请求（见「步骤 1」）。协议请求计数由网关内部协议处理器统计，未提供对外命令面。
 
 ---
 
@@ -231,39 +255,50 @@ package main
 import (
     "context"
     "fmt"
-    agentrt "github.com/spharxworks/agentrt-toolkit-go"
-    "github.com/spharxworks/agentrt-toolkit-go/protocol"
+
+    "github.com/spharx/agentrt/sdk/go/agentrt"
 )
 
 func main() {
     ctx := context.Background()
-    cfg := protocol.NewConfig(protocol.WithBaseURL("http://localhost:8080"))
-    client := protocol.NewProtocolClient(cfg)
 
-    result, err := client.SendRequest(ctx, &protocol.RequestOptions{
-        Method: "ping",
-    })
+    cfg := agentrt.NewProtocolConfigFromEnv()
+    cfg.Endpoint = "http://127.0.0.1:8080"
+
+    client, err := agentrt.NewProtocolClient(cfg)
     if err != nil {
         panic(err)
     }
-    fmt.Printf("结果: %v\n", result)
+
+    detected, confidence, err := client.DetectProtocol(ctx)
+    if err != nil {
+        panic(err)
+    }
+    fmt.Printf("检测到: %s (置信度: %.1f%%)\n", detected, confidence)
+
+    result, err := client.SendRequest(ctx, "ping", map[string]interface{}{})
+    if err != nil {
+        panic(err)
+    }
+    fmt.Printf("结果: %s\n", result)
 }
 ```
 
 ### Rust
 
 ```rust
-use airy_toolkit::protocol::{ProtocolClient, ProtocolConfig};
+use agentrt_rs::protocol::{ProtocolClient, ProtocolConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let config = ProtocolConfig::builder()
-        .base_url("http://localhost:8080")
-        .build()?;
-    let client = ProtocolClient::new(config);
+    let config = ProtocolConfig {
+        endpoint: "http://127.0.0.1:8080".to_string(),
+        ..Default::default()
+    };
+    let client = ProtocolClient::new(config)?;
 
-    let result = client.send_request("ping", None, None).await?;
-    println!("结果: {:?}", result);
+    let result = client.send_request("ping", &serde_json::json!({})).await?;
+    println!("结果: {}", result);
     Ok(())
 }
 ```
@@ -271,11 +306,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### TypeScript
 
 ```typescript
-import { createProtocolClient } from '@agentrt/toolkit';
+import { createProtocolClient } from '@agentrt/sdk';
 
-const client = createProtocolClient({ baseURL: 'http://localhost:8080' });
+const client = createProtocolClient({ endpoint: 'http://127.0.0.1:8080' });
 
-const result = await client.sendRequest({ method: 'ping' });
+const result = await client.sendRequest('ping', {});
 console.log('结果:', result);
 ```
 
@@ -298,7 +333,7 @@ console.log('结果:', result);
 1. **阅读完整指南**: [PROTOCOL_GUIDE.md](./PROTOCOL_GUIDE.md) — 全面的协议系统文档
 2. **尝试 OpenLab 集成**: 在您的代理中使用 `openlab.protocols.ProtocolSessionManager`
 3. **构建自定义适配器**: 为新协议实现 `proto_adapter_vtable_t`
-4. **探索协议转换**: 使用 `agentrt protocol transform <src> <tgt>` 了解消息映射
+4. **探索协议转换**: 阅读 `protocols/core/transformers/` 的消息映射实现（网关按检测结果自动选择转换器）
 
 ---
 
@@ -306,17 +341,17 @@ console.log('结果:', result);
 
 **网关无响应？**
 ```bash
-agentrt status
-agentrt service health
+curl -s http://localhost:8080/health
 ```
+或在 `airy_cli` 交互模式下执行 `/daemons` 查看 daemon 在线状态。
 
 **协议检测错误？**
-- 添加显式的 `contentType` 提示
-- 使用 `protocol detect -t application/mcp` 强制指定类型
+- 请求路径与 Content-Type 是网关协议判定的前两级依据（判定顺序：路径 → Content-Type → 请求体），优先使用 `/mcp`、`/a2a`、`/v1/` 等规范路径
+- 否则确保请求体携带协议特征（JSON-RPC 的 `jsonrpc` 字段、OpenAI 的 `model` + `messages`）
 
 **连接超时？**
 - 检查 `AIRY_GATEWAY_URL` 环境变量
-- 确认网关正在运行：`agentrt status`
+- 确认网关正在运行：`airy_cli` 交互模式下执行 `/daemons`
 
 ---
 

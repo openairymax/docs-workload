@@ -966,31 +966,29 @@ prompts:
 | `testing` | 测试中，可能变更 | 灰度环境或 A/B 测试 |
 | `deprecated` | 已弃用，计划移除 | 尽快迁移到新版本 |
 
-### 8.2 CLI 版本管理
+### 8.2 模板版本管理
+
+Prompt 模板版本由模板自身的 `version` 字段承载，不存在独立的版本命令面。模板文件位于 `ecosystem/prompts/templates/<category>/<name>.yaml`，同目录的 `registry.yaml` 是模板索引，由脚本生成与校验：
 
 ```bash
-# 列出所有 Prompt 模板
-agentrt prompt list
+# 从模板目录重新生成索引
+python3 ecosystem/prompts/scripts/generate_registry.py
 
-# 查看模板详情
-agentrt prompt show intent_classify
+# 只比对不落盘（CI 门禁同款）
+python3 ecosystem/prompts/scripts/generate_registry.py --check
 
-# 查看特定版本的模板
-agentrt prompt show intent_classify --version 1.1.0
-
-# 调优 Prompt
-agentrt prompt tune intent_classify --dataset ./datasets/cognition/dataset_v1.jsonl
-
-# A/B 测试两个版本
-agentrt prompt ab-test intent_classify --baseline 1.0.0 --candidate 1.1.0
+# 校验模板与索引一致性
+python3 ecosystem/prompts/scripts/validate_registry.py
 ```
+
+运行时加载与渲染由微核心系统层的 `airy_prompt_template_load` / `airy_prompt_template_get` / `airy_prompt_render` 完成。
 
 ### 8.3 A/B 测试流程
 
 Airymax 的 `ABTestRunner` 提供完整的 A/B 测试能力：
 
 ```python
-from ecosystem.prompts.tuner.ab_test import ABTestRunner
+from prompts.tuner.src.ab_test import ABTestRunner
 
 # 创建 A/B 测试运行器
 runner = ABTestRunner(

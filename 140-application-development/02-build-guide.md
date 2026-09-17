@@ -49,36 +49,33 @@ make -j$(nproc)             # 编译
 ## 目录结构
 
 ```
-OpenAirymax/
-├── agentrt/                    ← 纯源码目录
-│   ├── agentrt/                # 核心代码
-│   │   ├── atoms/              # 原子模块
-│   │   ├── commons/            # 公共库
-│   │   ├── daemon/             # 用户态服务
-│   │   ├── protocols/          # 协议栈
-│   │   └── ...
-│   ├── scripts/                # 构建脚本（按功能分类）
-│   │   ├── setup/              # 环境配置脚本
-│   │   ├── verify/             # 验证和扫描脚本
-│   │   ├── release/            # 发布和清理脚本
-│   │   └── cli/                # CLI工具
-│   ├── tests/                  # 测试代码
-│   └── [配置文件]               # CMakeLists.txt等
-│
-├── agentrt-build/              ← 唯一构建输出目录（不纳入版本控制）
-│   ├── CMakeCache.txt          # CMake缓存
-│   ├── CMakeFiles/             # 构建临时文件
-│   ├── Makefile                # 自动生成的Makefile
-│   ├── bin/                    # 可执行文件
-│   ├── lib/                    # 库文件
-│   ├── agentrt/                # 子项目构建产物
-│   │   ├── atoms/
-│   │   ├── commons/
-│   │   └── ...
-│   └── [其他构建产物]
+airymaxhub/                     ← 源码区
+├── agent-workload/             ← 用户态管理仓群
+│   ├── agentrt/                ← agentrt 管理仓（纯源码，禁止构建）
+│   │   ├── atoms/              # 微核心系统层
+│   │   │   └── corekern/       # 微核心
+│   │   ├── commons/            # 统一基础库
+│   │   ├── daemons/            # 用户态服务层
+│   │   ├── gateway/            # 系统协议网关层
+│   │   ├── heapstore/          # 运行时数据存储层
+│   │   ├── protocols/          # 协议适配
+│   │   ├── tools/airy_cli/     # 交互式产品入口
+│   │   ├── scripts/            # install.sh · install.ps1 · verify_release_gates.sh
+│   │   ├── tests/              # 单元与集成测试（含 e2e/）
+│   │   ├── CMakeLists.txt      # 构建入口
+│   │   └── VERSION             # 版本 SSoT
+│   ├── sdk/                    # 开发者 SDK（console / tui / sdk-*）
+│   ├── ecosystem/              # 生态仓（prompts / manager 等）
+│   └── products/               # 产品层
 │
 └── docs/                       ← 独立文档目录（独立仓库）
-    └── 30-interfaces/         # 接口文档
+
+<源码区外>/agentrt-build/        ← 唯一构建输出目录（不纳入版本控制）
+├── CMakeCache.txt              # CMake 缓存
+├── CMakeFiles/                 # 构建临时文件
+├── Makefile                    # 自动生成的 Makefile
+├── bin/                        # 可执行文件
+└── lib/                        # 库文件
 ```
 
 ---

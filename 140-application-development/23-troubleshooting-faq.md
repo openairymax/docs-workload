@@ -393,7 +393,7 @@ curl -s 'http://localhost:9090/api/v1/query?query=up'
 **A**: 5种：Round-Robin、Weighted、Least-Connection、Random、Least-Load。
 
 ### Q10: 如何运行诊断工具？
-**A**: `./scripts/agentrt-debug` 支持网关/协议/服务/IPC/熔断/告警/配置7类检查。
+**A**: 交互式入口 `airy_cli`（或 `airy_cli --tui`）内执行 `/status` `/daemons` `/alerts` `/metrics` `/tasks` `/rpc` 逐项排查；运行态指标由 `monit_d` 导出，可直接抓取 `curl http://127.0.0.1:9091/metrics`。
 
 ### Q11: 如何贡献代码？
 **A**: 参见 [CONTRIBUTING.md](../../CONTRIBUTING.md)，遵循Conventional Commits规范。
@@ -403,16 +403,16 @@ curl -s 'http://localhost:9090/api/v1/query?query=up'
 
 ---
 
-## 九、诊断工具速查
+## 九、诊断入口速查
 
-| 工具 | 路径 | 用途 |
+| 入口 | 路径 / 命令 | 用途 |
 |------|------|------|
-| agentrt CLI | `scripts/agentrt` | 统一命令行管理 |
-| agentrt-debug | `scripts/agentrt-debug` | 7类诊断检查 |
-| 协议测试 | `tests/integration/test_protocol_compatibility.py` | 10类协议测试 |
-| 性能基准 | `tests/benchmarks/benchmark_performance.py` | 8项基准测试 |
-| 一键发布 | `scripts/release.sh` | 7道质量门禁 |
-| 文档一致性 | `scripts/tools/docs/verify_consistency.py` | 文档质量检查 |
+| airy_cli | `airy_cli` / `airy_cli --tui` | 交互式诊断入口：`/status` `/daemons` `/alerts` `/metrics` `/tasks` `/rpc` |
+| 运行态指标 | `curl http://127.0.0.1:9091/metrics` | monit_d 导出的 Prometheus 文本指标 |
+| 发布门禁 | `scripts/verify_release_gates.sh` | 交付门禁自检（fail-closed） |
+| 端到端回归 | `tests/e2e/agentrt_e2e_regression.sh` | 端到端回归场景 |
+| 端到端专项 | `tests/e2e/agentrt_e2e_special.sh` | 端到端专项场景 |
+| 全量测试 | `ctest --output-on-failure` | 构建树内单元与集成测试 |
 
 ---
 

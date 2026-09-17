@@ -618,9 +618,19 @@ CTEST(file_reader, validate_missing_path)
 
 ### 8.2 契约验证
 
+AgentRT 没有 `skill validate` 之类的命令行校验工具。技能契约在注册时由市场服务 (`market_d`) 解析与校验，开发者可通过 `airy_cli` 检索市场中已注册的技能契约：
+
 ```bash
-agentrt-cli skill validate --contract skill_contract.json
+airy_cli
+
+# 搜索技能（market.search_skills）
+/market skill
+
+# 注册技能（契约随注册提交，由 market_d 解析）
+/rpc market.register_skill {"skill": {"skill_id": "file_reader", "name": "File Reader", "version": "1.0.0"}}
 ```
+
+底层亦可通过系统调用 `airy_sys_skill_install` / `airy_sys_skill_execute` / `airy_sys_skill_list` 完成技能的安装、执行与枚举。
 
 ---
 

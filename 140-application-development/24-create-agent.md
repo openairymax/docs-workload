@@ -140,15 +140,13 @@ Agent 的创建过程实际上是 MCIS 系统的构建过程：
 
 ---
 
-## 4. 创建 Agent — 从模板开始
+## 4. 创建 Agent
 
-### 4.1 使用脚手架生成
+### 4.1 工程结构
 
-```bash
-# 创建新 Agent 项目
-agentrt-cli agent create --name my_agent --template daemon
+AgentRT 没有 Agent 脚手架命令（不存在 `agent create` 之类的子命令）。Agent 工程按下面的结构手工创建；Agent 的声明面是 Agent 定义文件——`AIRY_AGENT_FILE` 指向该文件（默认 `agents/main.agent.yaml`），由 `agent_d` 读取并据此生成 Agent 子进程。
 
-# 生成的目录结构
+```
 my_agent/
 ├── CMakeLists.txt
 ├── agent_contract.json
@@ -158,8 +156,8 @@ my_agent/
 │   ├── main.c
 │   ├── my_agent.c
 │   └── handlers.c
-└── ecosystem/manager/
-    └── my_agent.yaml
+└── agents/
+    └── my_agent.agent.yaml
 ```
 
 ### 4.2 Agent Contract 配置
@@ -558,22 +556,21 @@ sudo cmake --install .
 
 ### 6.2 系统注册
 
+AgentRT 没有 `agent register` / `agent start` / `agent status` 子命令。构建安装完成后按以下路径接入运行中的系统：
+
+1. 确认 `agent_d` 已随运行时启动——在 `airy_cli` 中执行 `/daemons`，看到 `agent online` 即就绪；未启动时用 `/daemon start agent` 启动。
+2. 声明 Agent：把 Agent 定义文件路径通过 `AIRY_AGENT_FILE` 交给运行时（默认 `agents/main.agent.yaml`），再经 `agent_d` 的 `agent.spawn` 按 `agent_spec` 生成 Agent 子进程。spawn 成功后 `agent_d` 会自动向 `sched_d` 注册（`register_agent`），不需要单独的注册命令。
+3. 查看已生成的 Agent 与调用：`/agents`、`/rpc agent.invoke`。
+
 ```bash
-# 验证 Agent 契约
-agentrt-cli contract validate agent_contract.json
+airy_cli
 
-# 注册 Agent 到系统
-agentrt-cli agent register \
-    --name my_agent \
-    --contract agent_contract.json \
-    --binary /usr/local/lib/agentrt/daemons/my_agent_d \
-    --manager ecosystem/manager/my_agent.yaml
-
-# 启动 Agent
-agentrt-cli agent start my_agent
-
-# 验证运行状态
-agentrt-cli agent status my_agent
+/daemons                                    # agent_d 是否在线
+/daemon start agent                         # 未启动时启动 agent_d
+/agents                                     # agent.list，列出全部 Agent ID
+/stats agent                                # agent.get_stats，agent_d 运行态统计
+/rpc agent.spawn {"agent_spec": "my_agent"}
+/rpc agent.invoke {"agent_id": "<id>", "input": "..."}
 ```
 
 ### 6.3 安全配置
@@ -645,15 +642,26 @@ CTEST(my_agent, fast_path_simple_task)
 }
 ```
 
-### 7.2 契约测试
+### 7.2 契约与安全验证
+
+AgentRT 没有 `test contract` / `test security` 之类的契约测试子命令。Agent 契约与安全合规通过 `airy_cli` 交互命令在运行时验证：
 
 ```bash
-# 运行契约合规测试
-agentrt-cli test contract --agent my_agent
+airy_cli
 
-# 运行安全合规测试
-agentrt-cli test security --agent my_agent
+# 权限裁决：按 Agent 契约声明的权限逐条校验
+# 例：校验 agent-1 对 fs:///tmp/x 的 read 权限
+/perm agent-1 read fs:///tmp/x
+
+# 安全状态（网络规则统计）
+/security
+
+# 待审批工具调用与决议回传
+/pending
+/approve <request_id> allow|always|deny
 ```
+
+Agent 契约由 `agent_d` 在 `agent.spawn` 时解析，权限声明由 `cupolas_d`（`cupolas.check_permission`）裁决，工具调用的审批由 `tool.pending` / `tool.approve` 承接。
 
 ---
 

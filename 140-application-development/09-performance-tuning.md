@@ -50,45 +50,34 @@ Airymax 内核调优遵循**测量→分析→调优→验证**的反馈闭环�
 
 ## 2. 基线测量
 
-### 2.1 性能基线工具
+### 2.1 性能基线采集
+
+AgentRT 没有内置的基准测试（benchmark）命令。基线数据通过运行时观测面采集：在 `airy_cli` 交互模式下执行 `/metrics`（网关 `observe.query_metrics`）、`/stats [ns]`（各 daemon 的 `get_stats`）与 `/alerts`（`monit.get_alerts`）：
 
 ```bash
-# 运行标准性能基线测试
-agentrt-cli benchmark baseline --duration 60
+airy_cli
 
-# 输出示例
-┌─────────────────────────────────────────────┐
-│           Airymax Performance Baseline       │
-├──────────────────┬──────────┬───────────────┤
-│ Metric           │ Value    │ Unit          │
-├──────────────────┼──────────┼───────────────┤
-│ tasks_total      │ 12,456   │ ops           │
-│ tasks_success    │ 12,401   │ ops           │
-│ tasks_failed     │ 55       │ ops           │
-│ success_rate     │ 99.56%   │               │
-│ latency_p50      │ 2.3      │ ms            │
-│ latency_p95      │ 8.7      │ ms            │
-│ latency_p99      │ 23.1     │ ms            │
-│ ipc_throughput   │ 45,678   │ msgs/sec      │
-│ ipc_latency_p99  │ 0.012    │ ms            │
-│ memory_usage     │ 256      │ MB            │
-│ memory_alloc_ps  │ 89,234   │ allocs/sec    │
-│ cpu_usage        │ 67.3%    │               │
-└──────────────────┴──────────┴───────────────┘
+# 交互模式下执行：
+/metrics                      # 观测指标（observe.query_metrics）
+/stats llm                    # 单个 daemon 运行态统计（llm.get_stats）
+/stats                        # 所有 daemon 的运行态统计
+/alerts                       # 当前告警（monit.get_alerts）
+
+# 也可以用 /rpc 直接指定命名空间与方法
+/rpc monit.get_metrics
 ```
+
+指标口径由各 daemon 的 `get_stats` / `get_metrics` 实现决定。`monit_d` 另外在自身监听端点直接响应 `GET /metrics`，输出 Prometheus 文本（`text/plain; version=0.0.4`），供 Prometheus 抓取。
 
 ### 2.2 热点分析
 
-```bash
-# 生成火焰图
-agentrt-cli profile flamegraph --duration 30 --output flamegraph.svg
+Airymax 未提供内置的性能剖析（profiling）命令面，也没有生成火焰图、调用图或内存剖析报告的 CLI 命令。热点定位依赖：
 
-# 生成调用图
-agentrt-cli profile callgraph --output callgraph.dot
+- 运行时观测：`/metrics`、`/alerts`、`/stats [ns]` 给出的分域指标与告警；
+- 日志：通过 `AIRY_LOG_LEVEL`（取值 `DEBUG` / `INFO` / `WARN` / `ERROR` / `FATAL`）临时提高日志级别，获取更细的运行时证据；
+- 宿主平台提供的系统级剖析工具。
 
-# 内存分配分析
-agentrt-cli profile memory --duration 30
-```
+网关侧的协议请求计数由网关内部协议处理器统计，未提供对外的统计命令面。
 
 ---
 
@@ -719,30 +708,36 @@ telemetry:
 
 ### 9.1 热重载配置
 
-```bash
-# 验证配置变更
-agentrt-cli manager validate --profile production_high_throughput
+AgentRT 没有 `manager` 子命令，也没有配置校验 / 对比 / 热重载的 CLI 命令。配置热重载由核心配置加载器实现：编辑 `configs/agentrt.yaml`（默认路径，见 `config_loader.c` 的 `AIRY_DEFAULT_CONFIG_PATH`）后，由配置监听器检测文件变更并重新加载，或由宿主进程调用 `airy_config_reload(yaml_path)` 手动触发。
 
-# 预览变更影响
-agentrt-cli manager diff --current /etc/agentrt/agentrt.yaml \
-                        --new agentrt/manager/profiles/production_high_throughput.yaml
+相关接口位于核心配置加载器（`atoms/coreloopthree/include/config_loader.h`）：
 
-# 热重载（无需重启）
-agentrt-cli manager reload --profile production_high_throughput
-```
+- `airy_config_watch_start(yaml_path, interval_ms)` / `airy_config_watch_stop()`：启动 / 停止配置监听；
+- `airy_config_reload(yaml_path)`：立即重新加载配置；
+- `airy_config_on_reload(cb, ud)`：注册重载回调。
+
+这些接口当前没有对外的 CLI / RPC 命令面；改动配置后请重载或重启相应 daemon，并用 `/daemons`、`/stats` 确认生效。
 
 ### 9.2 运行时参数调整
 
-```bash
-# 动态调整日志级别
-agentrt-cli manager set telemetry.logging.level DEBUG
+AgentRT 没有 `manager set` / `manager get` 这类动态参数命令。运行时参数通过修改 `agentrt.yaml` 后重载生效（见 9.1）。可调字段以配置解析器支持的结构为准，内核域的顶层 key 为 `kernel`：
 
-# 动态调整并发任务数
-agentrt-cli manager set corekern.task.max_concurrent 512
-
-# 查看当前运行时参数
-agentrt-cli manager get corekern.ipc.batch_size
+```yaml
+kernel:
+  ipc:
+    max_message_size: 1048576     # 单条 IPC 消息最大字节数
+    shm_pool_size_mb: 64          # 共享内存池大小（MB）
+  scheduler:
+    max_tasks: 256                # 最大任务数
+    time_slice_ms: 10             # 调度时间片（ms）
+  memory:
+    max_alloc_mb: 1024            # 单次分配上限（MB）
+    oom_watermark_percent: 90     # OOM 水位（百分比）
 ```
+
+上述字段也可由环境变量覆盖：`AIRY_KERNEL_IPC_MAX_MESSAGE_SIZE`、`AIRY_KERNEL_IPC_SHM_POOL_SIZE_MB`、`AIRY_KERNEL_SCHEDULER_MAX_TASKS`、`AIRY_KERNEL_SCHEDULER_TIME_SLICE_MS`、`AIRY_KERNEL_MEMORY_MAX_ALLOC_MB`、`AIRY_KERNEL_MEMORY_OOM_WATERMARK_PERCENT`。
+
+运行时没有查询配置值的命令面；`/stats`、`/metrics` 返回的是运行态统计而非配置值。
 
 ---
 

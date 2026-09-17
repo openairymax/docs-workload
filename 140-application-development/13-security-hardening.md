@@ -469,15 +469,38 @@ incident_response:
 ```
 
 #### 2. 遏制与消除
+
+AgentRT 没有用户/账户管理命令（不存在 `user disable` 之类的子命令），遏制手段是收紧 Agent 的策略与网络规则，并回滚可疑变更：
+
 ```bash
-# 隔离受影响系统
+# 隔离受影响系统（宿主层）
 iptables -A INPUT -s $ATTACKER_IP -j DROP
 
-# 禁用受影响账户
-agentrt-cli user disable $COMPROMISED_USER
+# 主机账户处置（宿主层工具）
+usermod -L $COMPROMISED_USER
 
 # 回滚可疑变更
 git revert $SUSPICIOUS_COMMIT
+```
+
+```bash
+airy_cli
+
+# 回滚策略到历史版本（policy.rollback）
+/rpc policy.rollback {"version": "<version>"}
+
+# 收紧权限规则（cupolas.add_rule）与网络访问规则（cupolas.net_add_rule）
+/rpc cupolas.add_rule {"resource": "fs:///sensitive/*", "allow": false, "priority": 100}
+/rpc cupolas.net_add_rule {"rule_id": "block-attacker", "dst_ip": "<ip>", "dst_port": "<port>", "protocol": 1, "direction": 2, "action": 0}
+
+# 查看安全状态与待审批调用，拒绝可疑请求
+/security
+/pending
+/approve <request_id> deny
+
+# 轮换模型 API Key / 查看凭据
+/apikey set <N> <new_key>
+/vault list
 ```
 
 #### 3. 恢复与总结

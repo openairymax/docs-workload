@@ -236,8 +236,18 @@ plugins:
 ### 3.5 运行插件
 
 ```bash
-# 通过 Airymax CLI 运行
-agentrt run --config config.yaml "向张三问好"
+# 通过 PluginManager 加载运行
+python -c "
+import asyncio
+from agentrt.framework.plugin import PluginManager
+
+async def main():
+    manager = PluginManager()
+    info = await manager.load_plugin('./my_first_plugin')
+    print(info.plugin_id if info else '插件加载失败')
+
+asyncio.run(main())
+"
 
 # 或直接使用 Python 测试
 python -c "
@@ -1089,7 +1099,7 @@ class TestWebSearchIntegration:
         assert result1 == result2
 ```
 
-### 8.3 使用 Airymax CLI 进行端到端测试
+### 8.3 使用 PluginManager 进行端到端测试
 
 ```bash
 # 1. 创建测试配置文件
@@ -1113,8 +1123,22 @@ runtime:
   log_level: debug
 EOF
 
-# 2. 运行 Airymax 并测试插件
-agentrt run --config test_config.yaml "搜索 Airymax 的最新信息"
+# 2. 加载配置并运行插件
+python -c "
+import asyncio
+from agentrt.framework.config import ConfigurationCenter
+from agentrt.framework.plugin import PluginManager
+
+async def main():
+    config = ConfigurationCenter()
+    await config.load_from_file('test_config.yaml')
+    for entry in config.get('plugins.tools', default=[]):
+        manager = PluginManager()
+        info = await manager.load_plugin(entry['module'])
+        print(info.plugin_id if info else '插件加载失败')
+
+asyncio.run(main())
+"
 ```
 
 ---
@@ -1148,31 +1172,36 @@ my-awesome-plugin/
     └── example_config.yaml
 ```
 
-### 9.3 发布到 OpenLab Marketplace
+### 9.3 发布到 Marketplace
+
+Marketplace 由用户态服务层的 `market_d` 提供，客户端经 JSON-RPC 2.0（Unix
+socket 或 TCP）访问，没有独立的 shell 发布命令。发布分两步：
+
+**1. 离线校验 manifest**（随 market 包分发的校验器，纯本地、无需运行时）：
 
 ```bash
-# 1. 登录 Airymax CLI
-agentrt login
-
-# 2. 验证插件完整性
-agentrt plugin validate ./my-awesome-plugin
-
-# 输出示例：
-# ✓ plugin.yaml 格式正确
-# ✓ 入口模块可导入
-# ✓ 入口类继承正确
-# ✓ 依赖声明完整
-# ✓ 权限声明合法
-
-# 3. 发布插件
-agentrt market publish ./my-awesome-plugin
-
-# 输出示例：
-# 📦 打包插件: my-awesome-plugin v0.1.0
-# 📤 上传到 OpenLab Marketplace...
-# ✅ 发布成功！
-# 🔗 查看: https://openlab.agentrt.dev/plugins/my-awesome-plugin
+python3 plugin_manifest_validator.py --dir ./my-awesome-plugin --strict
 ```
+
+返回码 0 表示通过；`--strict` 下警告也计失败。
+
+**2. 注册插件**：在 `ecosystem/markets` 的 Python 客户端中调用注册接口：
+
+```python
+from markets.client import MarketClient
+from markets.client.models import SkillInfo
+
+client = MarketClient()  # socket 路径默认取 $AIRY_RUNTIME_DIR/market.sock
+ok = client.register_skill(SkillInfo(
+    name="my-awesome-plugin",
+    version="0.1.0",
+    description="我的第一个插件",
+))
+print("已注册" if ok else "注册失败")
+```
+
+`market_d` 不可用时客户端抛出 `MarketConnectionError` 等异常
+（`markets/client/errors.py`），发布前可先 `client.health_check()`。
 
 ### 9.4 版本管理
 
@@ -1191,17 +1220,30 @@ version: 1.0.1
 | **Minor** | 向后兼容的新功能 | `1.0.0` → `1.1.0` |
 | **Patch** | 向后兼容的 Bug 修复 | `1.0.0` → `1.0.1` |
 
-### 9.5 从 Marketplace 安装插件
+### 9.5 从 Marketplace 搜索与安装
+
+搜索有两种方式：交互式 CLI 的 `/market` 命令（`/market skill` 搜技能），
+或 Python 客户端：
+
+```python
+from markets.client import MarketClient
+from markets.client.models import SearchParams, InstallRequest
+
+client = MarketClient()
+results = client.search_skills(SearchParams(query="web search"))
+result = client.install_agent(InstallRequest(id="web-search-plugin"))
+```
+
+已安装的 agent 也可用安装器命令行管理（在 `ecosystem/` 目录下运行）：
 
 ```bash
-# 搜索插件
-agentrt market search "web search"
-
-# 安装插件
-agentrt market install community/web-search-plugin
-
-# 安装后即可在 config.yaml 中引用
+python -m markets.agents.installer.cli install <agent_id>
+python -m markets.agents.installer.cli list
+python -m markets.agents.installer.cli info <agent_id>
+python -m markets.agents.installer.cli uninstall <agent_id>
 ```
+
+安装后即可在 config.yaml 中引用。
 
 ---
 
@@ -1230,7 +1272,7 @@ A: 是的。默认超时时间为 30 秒（可在 `plugin.yaml` 中通过 `timeo
 - [Airymax 快速上手指南](./quickstart.md)
 - [Airymax 架构文档](../10-architecture/01-system-architecture.md)
 - [Plugin Demo 示例项目](../ecosystem/examples/plugin-demo/)
-- [OpenLab Marketplace](https://openlab.agentrt.dev)
+- Marketplace 客户端与安装器（`ecosystem/markets/`：`client/`、`agents/installer/`、`plugins/plugin_manifest_validator.py`）
 
 ---
 

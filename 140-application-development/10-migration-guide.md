@@ -374,33 +374,24 @@ ctest --output-on-failure
 
 **问题**: 记忆查询延迟升高
 
-**诊断**: 检查 HNSW 索引状态和 LRU 缓存命中率
+**诊断**: 检查 HNSW 索引状态和缓存命中率
 
 ```bash
-# 查看记忆层性能指标
-agentrt-cli metrics memory --format=json | jq '.layer_l2.latency_p99'
+# 缓存命中率与条目数（mem_d 运行态统计）
+airy_cli -p "/rpc mem.cache_stats"
+
+# 服务与记忆记录规模
+airy_cli -p "/stats"
+
+# 运行态指标（Prometheus 文本格式，monit_d 抓取端点）
+curl -s http://127.0.0.1:9091/metrics
 ```
+
+交互模式内亦可直接执行 `/mem`（最近记忆）与 `/mem <query>`（检索）逐层核对。
 
 ---
 
-## 6. 自动化迁移工具
-
-Airymax 提供自动化迁移辅助工具：
-
-```bash
-# 分析迁移影响
-agentrt-migrate --analyze --from=v0.9 --to=v1.0
-
-# 自动应用标准迁移规则
-agentrt-migrate --apply --from=v0.9 --to=v1.0
-
-# 生成迁移报告
-agentrt-migrate --report --output=migration_report.md
-```
-
----
-
-## 7. 版本历史
+## 6. 版本历史
 
 | 版本 | 日期 | 主要变更 |
 |------|------|----------|

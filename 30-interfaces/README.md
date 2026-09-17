@@ -15,7 +15,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 ### 核心接口
 
 - [**Gateway API 参考**](02-api-reference.md) — HTTP/WebSocket 端点 API（JSON-RPC 2.0 方法、REST 端点、协议适配器、错误码、速率限制）
-- [**CLI 命令参考**](03-cli-reference.md) — 统一命令行工具完整命令参考
+- [**CLI 命令参考**](03-cli-reference.md) — 交互式产品入口 `airy_cli` 的启动选项、交互命令面、渲染范式与环境变量
 - [**Doxygen 指南**](01-doxygen-guide.md) — C 代码 Doxygen 文档生成指南
 
 ### 运行时标准接口（ARE L1-L3）

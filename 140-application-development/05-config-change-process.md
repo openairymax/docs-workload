@@ -254,17 +254,18 @@ _owner:
 └──────────┘    └──────────┘    └──────────┘    └──────────┘
 ```
 
-### 5.3 回滚命令
+### 5.3 回滚手段
+
+AgentRT 没有 `config history` / `config rollback` 之类的命令行工具，配置回滚在配置加载器层完成：
+
+- **回滚 = 恢复配置文件后重新加载**。配置加载器提供 `airy_config_reload(yaml_path)` 手动触发重载；开启热重载后 `airy_config_watch_start(yaml_path, interval_ms)` 会在文件变更时自动加载并回调 `airy_config_on_reload(cb, ud)`，`airy_config_watch_stop()` 停止监听。
+- 配置历史（版本）由部署侧管理，例如将 `configs/agentrt.yaml` 纳入 Git；回滚即检出上一版本后再由加载器重新加载。
+- 上述均为 C 层 API（`atoms/coreloopthree/include/config_loader.h`），当前**没有对应的 CLI / RPC 命令面**。
 
 ```bash
-# 查看配置历史
-agentrt config history <config_file>
-
-# 回滚到指定版本
-agentrt config rollback <config_file> --version <version>
-
-# 回滚到上一个版本
-agentrt config rollback <config_file> --last
+# 回滚配置：以部署侧的版本管理工具检出上一版本
+git checkout <last_good_commit> -- configs/agentrt.yaml
+# 随后由配置加载器重新加载（airy_config_reload）
 ```
 
 ---

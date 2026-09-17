@@ -263,7 +263,7 @@ Agent 契约采用层次化 JSON 对象结构，符合系统工程中的"层次�
 | `system1` | string | 是 | t1-f 快思考模型名称（轻量、快速），用于快速响应和流式验证 | `"gpt-3.5-turbo"` |
 | `system2` | string | 是 | t2 主思考模型名称（强大、深度），用于深度规划和复杂推理 | `"gpt-4"` |
 
-> **注意**: 模型名称应与 `agentrt/manager/models.yaml` 中定义的名称一致。`system1` 对应 t1-f（快思考-语境终裁），`system2` 对应 t2（主思考-生成）。GRAD 计划级批判循环（默认）由 grad_coordinator 协调 t2/t1-f/t1-p 三组件，t1-p（专业思考/逻辑验证）由系统自动配置；`!enable_grad` 时回退 TC3 文本级循环。
+> **注意**: 模型名称应与 `ecosystem/manager/model/model.yaml` 中定义的名称一致。`system1` 对应 t1-f（快思考-语境终裁），`system2` 对应 t2（主思考-生成）。GRAD 计划级批判循环（默认）由 grad_coordinator 协调 t2/t1-f/t1-p 三组件，t1-p（专业思考/逻辑验证）由系统自动配置；`!enable_grad` 时回退 TC3 文本级循环。
 
 #### 2.4.2 双思考三权分立协同机制
 
@@ -480,16 +480,13 @@ Agent 契约采用层次化 JSON 对象结构，符合系统工程中的"层次�
 3. **枚举值检查**: 对于有限定值的字段 (如 `role`, `maintenance_level`),必须在允许的枚举范围内
 4. **Schema 有效性检查**: `input_schema` 和 `output_schema` 必须是有效的 JSON Schema
 
-**验证工具使用示例:**
+**验证方式:**
 
 ```bash
-# 使用官方 CLI 工具验证
-agentrt validate-contract ./my_agent/contract.json
-
-# 使用在线验证器
-curl -X POST https://agentrt.org/api/validate \
-  -H "Content-Type: application/json" \
-  -d @contract.json
+# 使用任意 JSON Schema 验证器比对官方 Schema
+python3 -c "import json,sys,jsonschema; \
+  jsonschema.validate(json.load(open('./my_agent/contract.json')), \
+  json.load(open('./01-agent-contract-schema.json')))"
 ```
 
 ### 4.2 语义验证
@@ -498,23 +495,20 @@ curl -X POST https://agentrt.org/api/validate \
 
 1. **唯一性检查**: `agent_id` 必须在注册中心中唯一，由注册中心保证
 2. **版本规范性检查**: `version` 字段必须符合语义化版本规范 (MAJOR.MINOR.PATCH)
-3. **模型存在性检查**: `models` 中的模型名称必须在 `agentrt/manager/models.yaml` 中存在
+3. **模型存在性检查**: `models` 中的模型名称必须在 `ecosystem/manager/model/model.yaml` 中存在
 4. **权限合法性检查**: `required_permissions` 中的权限必须在安全策略中定义
 5. **能力合理性检查**: 能力描述与实际功能是否一致，避免夸大或误导
 
-### 4.3 验证工具
+### 4.3 运行时验证
 
-Airymax 提供命令行工具 `agentrt validate-contract`,用于快速验证契约文件：
+Agent 注册时由 `agent_d` 校验契约：`spawn` 成功后以 `agent_spec.role` 为 key 自动注册到 `sched_d`；契约不符合 Schema 或语义规则时注册失败并返回错误。
 
 ```bash
-# 基本用法
-agentrt validate-contract ./my_agent/contract.json
+# 以契约生成 Agent（失败即返回错误原因）
+airy_cli -p '/rpc agent.spawn {"agent_spec": "./my_agent/contract.json"}'
 
-# 详细输出模式
-agentrt validate-contract ./my_agent/contract.json --verbose
-
-# 仅检查语法，不检查语义
-agentrt validate-contract ./my_agent/contract.json --syntax-only
+# 查看已注册 Agent
+airy_cli -p "/agents"
 ```
 
 **验证流程:**

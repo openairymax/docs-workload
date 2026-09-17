@@ -103,7 +103,7 @@ Skill 契约的各个字段对应 MCIS 中 **执行体** 能力的具体描述�
 
 ### 1.1 背景与意义
 
-Airymax 的行动层通过执行单元 (Execution Unit) 来执行具体操作，例如调用 API、运行代码、操作文件等。**技能 (Skill)** 是可复用的执行单元，可以被安装、卸载和动态加载，为 Agent 提供具体能力。**技能市场 (Skill Market)** 是社区贡献技能的中心，用户可以通过 `agentrt skill install` 命令安装技能，并通过 `agentrt skill execute` 调用。
+Airymax 的行动层通过执行单元 (Execution Unit) 来执行具体操作，例如调用 API、运行代码、操作文件等。**技能 (Skill)** 是可复用的执行单元，可以被安装、卸载和动态加载，为 Agent 提供具体能力。**技能市场 (Skill Market)** 是社区贡献技能的中心，用户可以通过 `airy_cli` 的 `/market skill` 检索市场中的技能，底层通过系统调用 `airy_sys_skill_install` 安装技能、`airy_sys_skill_execute` 调用技能。
 
 **技能契约 (Skill Contract)** 是技能的能力描述文件，类似于 Agent 契约，但面向执行单元。它定义了技能的输入输出、权限需求、依赖、版本等元数据，供工具服务 (`tool_d`) 和调度官使用。
 
@@ -640,18 +640,12 @@ Skill 契约采用层次化 JSON 对象结构，符合系统工程中的"层次�
 3. **枚举值检查**: 对于有限定值的字段 (如 `type`, `maintenance_level`),必须在允许的枚举范围内
 4. **Schema 有效性检查**: `input_schema` 和 `output_schema` 必须是有效的 JSON Schema
 
-**验证工具使用示例:**
+**验证方式:**
 
-```bash
-# 使用官方 CLI 工具验证
-agentrt validate-skill ./my_skill/skill.json
+AgentRT 没有独立的契约校验 CLI 工具（不存在 `validate-skill` 之类的子命令）。技能契约的验证发生在服务端的注册与调用路径上：
 
-# 详细输出模式
-agentrt validate-skill ./my_skill/skill.json --verbose
-
-# 仅检查语法，不检查语义
-agentrt validate-skill ./my_skill/skill.json --syntax-only
-```
+- **市场登记**：`market_d` 通过 `market.register_skill` 以 `skill_id` 为唯一键登记技能契约，可用 `airy_cli` 的 `/market skill` 检索市场中的技能。
+- **工具面**：技能对应的工具由 `tool_d` 注册（`tool.register`），并在每次调用前执行参数校验（工具服务的 `validate_tool_params`）。
 
 ### 4.2 语义验证
 
