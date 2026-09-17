@@ -2,8 +2,8 @@
 
 > **文档定位**：AirymaxRT（agentrt）语义缓存（Semantic Cache）与上下文台账（Context Ledger）的公开设计
 > **版本**：0.1.0
-> **更新**：2026-08-26
-> **状态**：设计完成，待实现
+> **更新**：2026-09-17
+> **状态**：已实现（语义缓存与台账内嵌于 mem_d；命中率、台账与 Token 计费经 `/stats mem`、`/stats llm` 用户面可见）
 > **上级文档**：[系统架构总览](01-system-architecture.md) · [推理语言网关](12-language-gateway.md)
 
 ---
@@ -37,26 +37,25 @@ LLM 调用是 Token 消耗与延迟的主要来源。两次"语义相同"的请�
   ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │ gateway_d（请求入口）                                                │
-│  1. ledger.window 拉取当前上下文构成（预算校验）                      │
+│  1. mem.ledger_window 拉取当前上下文构成（预算校验）                  │
 │  2. mem.cache_get 语义缓存查询                                       │
 │     ├─ 命中 → 返回缓存响应（cache_hit=true，零 LLM）                 │
 │     └─ 未命中 → 进入 LLM 推理链                                      │
-│  3. 推理完成后：mem.cache_put 写入缓存，ledger.append 记账            │
+│  3. 推理完成后：mem.cache_put 写入缓存，mem.ledger_append 记账        │
 └──────────────────────────────┬──────────────────────────────────────┘
                                │
         ┌──────────────────────┼──────────────────────┐
         ▼                      ▼                      ▼
 ┌───────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│    mem_d      │    │    ledger_d     │    │   llm_d/think_d │
-│ 记忆 + 语义缓存│    │ 上下文台账 + 预算 │    │   LLM 推理链    │
-│ mem.cache_*   │    │ ledger.*        │    │ token_standard  │
+│    mem_d      │    │   mem_d ledger  │    │   llm_d/think_d │
+│ 记忆 + 语义缓存│    │  上下文台账 + 预算│    │   LLM 推理链    │
+│ mem.cache_*   │    │ mem.ledger_*    │    │ token_standard  │
 └───────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
 ### 2.1 模块位置
 
-- **mem_d**（`daemons/mem_d/`）：扩展语义缓存命名空间，复用既有 records 存储引擎与哈希索引。
-- **ledger_d**（`daemons/ledger_d/`，新增）：上下文台账守护进程，`ledger.*` 命名空间。
+- **mem_d**（`daemons/mem_d/`）：扩展语义缓存与台账命名空间，复用既有 records 存储引擎与哈希索引；`mem.cache_*` 与 `mem.ledger_*` 方法面均由 mem_d 提供。
 - **token_standard**（`commons/utils/token/`）：统一 Token 计数，台账与预算的唯一计数权威。
 
 ---
@@ -150,19 +149,19 @@ ledger.entry（append-only，每条目一行）：
 ### 4.3 预算控制
 
 - 每会话维护 `ctx_budget`（默认 32K Token，可配置）与 `ctx_headroom`（当前窗口剩余）。
-- `ledger.window` 返回当前窗口条目与总 Token；当 `used >= budget * warn_ratio`（默认 0.8）时返回 `warn=true`，触发调用方压缩决策（见提示词压缩方案）。
+- `mem.ledger_window` 返回当前窗口条目与总 Token；当 `used >= budget * warn_ratio`（默认 0.8）时返回 `warn=true`，触发调用方压缩决策（见提示词压缩方案）。
 - 预算计数唯一权威为 token_standard，C/Python 双端一致，杜绝双轨偏差。
 
-### 4.4 JSON-RPC 接口（ledger_d）
+### 4.4 JSON-RPC 接口（mem_d ledger 命名空间）
 
 | 方法 | 参数 | 返回 |
 |------|------|------|
-| `ledger.append` | `{session_id, entries[]}` | `{ledger_id}` |
-| `ledger.window` | `{session_id}` | `{entries[], total_tokens, warn}` |
-| `ledger.budget` | `{session_id}` | `{used, limit, headroom}` |
-| `ledger.mark` | `{session_id, entry_ids[], status}` | `{updated}` |
-| `ledger.history` | `{session_id, limit?}` | `{events[]}` |
-| `ledger.stats` | `{}` | `{sessions, entries, total_tokens}` |
+| `mem.ledger_append` | `{session_id, entries[]}` | `{ledger_id}` |
+| `mem.ledger_window` | `{session_id}` | `{entries[], total_tokens, warn}` |
+| `mem.ledger_budget` | `{session_id}` | `{used, limit, headroom}` |
+| `mem.ledger_mark` | `{session_id, entry_ids[], status}` | `{updated}` |
+| `mem.ledger_history` | `{session_id, limit?}` | `{events[]}` |
+| `mem.ledger_stats` | `{}` | `{sessions, entries, total_tokens}` |
 
 ### 4.5 与压缩方案的接口契约
 
@@ -203,7 +202,7 @@ ledger.entry（append-only，每条目一行）：
 - **相似度阈值**：阈值 0.85 下构造改写文本，命中与未命中边界用例均覆盖。
 - **淘汰正确性**：TTL 过期、LRU 淘汰、容量上限三类场景均验证。
 - **台账完整性**：append-only 属性验证；压缩动作前后台账可回放。
-- **降级路径**：缓存/台账 daemon 不可用时主流程不阻断（模拟 EPIPE/EOF）。
+- **降级路径**：缓存/台账服务不可用时主流程不阻断（模拟 EPIPE/EOF）。
 - **Token 一致**：C/Python 双端对同一文本计数一致（token_standard 契约）。
 
 ---
@@ -214,7 +213,7 @@ ledger.entry（append-only，每条目一行）：
 |------|------|
 | mem_d | 复用存储引擎与哈希索引，扩展 `mem.cache_*` 命名空间 |
 | token_standard | 台账与预算的唯一 Token 计数权威 |
-| think_d | 压缩决策消费 ledger.window 数据；GRAD 计划的 token 计入台账 |
+| think_d | 压缩决策消费 mem.ledger_window 数据；GRAD 计划的 token 计入台账 |
 | monit_d | 聚合缓存命中率与台账统计，输出可观测性面板（0.1.9 M4 吸收 observe_d） |
 | llm_d | 推理结果写入缓存（cache_put）与台账（append） |
 | channel_d | 语义缓存/台账服务经既有 IPC 通道访问（A-IPC 契约） |

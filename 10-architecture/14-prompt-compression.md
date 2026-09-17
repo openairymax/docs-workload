@@ -2,8 +2,8 @@
 
 > **文档定位**：AirymaxRT（agentrt）提示词压缩（Prompt Compression）方案设计与选型（A/B 验证）
 > **版本**：0.1.0
-> **更新**：2026-08-26
-> **状态**：方案确定，按 A/B 门禁分阶段落地
+> **更新**：2026-09-17
+> **状态**：L1 规则裁剪已落地（`mem.compress` 方法面）；L2/L3 按 A/B 门禁分阶段推进
 > **上级文档**：[语义缓存与上下文台账](13-semantic-cache-context-ledger.md) · [系统架构总览](01-system-architecture.md)
 
 ---
@@ -143,7 +143,7 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 
 | 组件 | 关系 |
 |------|------|
-| ledger_d | 压缩触发源（预算警告）、压缩记账（mark/append/history） |
+| mem_d（ledger 命名空间） | 压缩触发源（预算警告）、压缩记账（mark/append/history） |
 | mem_d | 缓存命中内容不压缩；压缩产物可入缓存复用 |
 | think_d | L3 摘要调用 t1-f fast model（复用既有模型角色） |
 | token_standard | 压缩前后 Token 计数的统一权威（节省率计算） |

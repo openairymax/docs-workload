@@ -3,7 +3,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 # 工作大厅 (Work Hall)：任务图注册 / 状态看板 / 查询 / 取消
 > **文档定位**：工作大厅 (Work Hall) 机制架构详解\
-> **最后更新**：2026-08-02\
+> **最后更新**：2026-09-17\
 > **上级文档**：[AirymaxAgentRT 文档中心](../README_zh.md)
 
 ---
@@ -125,7 +125,7 @@ ecosystem/agents 下真实执行（Python/Rust）
 
 ```
 用户自然语言大任务指令
-  → GCCP 意图完备确认（推理 + 四问）
+  → GCCP 意图完备确认（推理 + 五问）
   → 认知管线规划（Phase 0-1）
   → Plan → TaskFlow DAG 适配
   → 工作大厅提交/看板轮询/结果获取

@@ -4,7 +4,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 # 目标完备确认协议 (GCCP)：用户意图完备确认与目标建模
 
 > **文档定位**：目标完备确认协议 (Goal Complete Confirmation Protocol, GCCP) 架构详解\
-> **最后更新**：2026-08-08\
+> **最后更新**：2026-09-17\
 > **上级文档**：[AirymaxAgentRT 文档中心](../README_zh.md)
 
 ---
@@ -171,8 +171,8 @@ $$
 │   LLM 驱动：分析输入 → 产出初步目标 (prefill) │
 │   与待询问问题集                              │
 │   · 输入已完备 → need_interaction=0          │
-│   · 输入不完备 → need_interaction=1（四问）    │
-│   LLM 不可用 → 启发式降级（固定四问）          │
+│   · 输入不完备 → need_interaction=1（五问）    │
+│   LLM 不可用 → 启发式降级（固定五问）          │
 └──────────────────┬──────────────────────────┘
                    ▼
         ┌────────────────────┐
@@ -194,7 +194,7 @@ $$
 
 | 状态 | 含义 | 触发条件 |
 |------|------|----------|
-| `CONFIRMED` | 已确认 | 四问 + Q5 完整，置信度 ≥ 0.6 |
+| `CONFIRMED` | 已确认 | 五问完整，置信度 ≥ 0.6 |
 | `DEGRADED` | 降级确认 | 无交互/LLM 不可用，启发式补全 |
 | `AMBIGUOUS` | 歧义 | 置信度 < 0.6，需澄清（intent_flags |= 0x10） |
 
@@ -252,7 +252,7 @@ GCCP 在任何依赖不可用时保证认知管线不中断：
 
 | 场景 | 行为 |
 |------|------|
-| LLM 不可用 | 启发式探测：`need_interaction=1` + 固定四问，prefill 用输入全文 |
+| LLM 不可用 | 启发式探测：`need_interaction=1` + 固定五问，prefill 用输入全文 |
 | 交互回调未注入 | 跳过交互，直接以输入单次确认 |
 | 用户放弃交互（回调返回 NULL） | 以输入单次确认 |
 | LLM 不可用 + 无回答 | 启发式确认，`status=DEGRADED` |
@@ -263,7 +263,7 @@ GCCP 在任何依赖不可用时保证认知管线不中断：
 
 ## 10. 产品化形态
 
-`agentrt/tools/airy_cli`（交互式 CLI 产品入口）实现 GCCP 交互回调：向用户展示四问（必答标记 + 提示），收集回答并以 JSON 返回引擎。`llm_d` 未启动时自动降级为启发式确认。
+`agentrt/tools/airy_cli`（交互式 CLI 产品入口）实现 GCCP 交互回调：向用户展示五问（必答标记 + 提示），收集回答并以 JSON 返回引擎。`llm_d` 未启动时自动降级为启发式确认。
 
 ---
 
@@ -271,7 +271,7 @@ GCCP 在任何依赖不可用时保证认知管线不中断：
 
 `atoms/coreloopthree/tests/unit/test_gccp_workhall.c`：
 
-- 启发式探测（`need_interaction=1` + 四问）
+- 启发式探测（`need_interaction=1` + 五问）
 - 启发式确认（`status=DEGRADED` + 置信度设置）
 - 目标 JSON 序列化（含 endpoint/status）
 
