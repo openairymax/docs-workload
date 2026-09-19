@@ -77,6 +77,14 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 - `airy_work_hall_entry_t` — 看板条目快照：`execution_id/workflow_id/workflow_name/state/progress/started_at/completed_at/task_id`。
 - 状态取值：`pending/ready/running/waiting/completed/failed/canceled/skipped/retrying`。
 
+**重启恢复与持久化**：
+
+- 看板状态落盘于 `$AIRY_HOME/data/agentrt/state/work_hall_state.json`，在 `submit` 后与终态转移时写入；`airy_work_hall_create()` 加载既有状态文件完成恢复。
+- 条目持久化字段含 `input_json`（提交输入副本）与 `redispatch_count`（已耗重派预算）；`redispatch_at` 为进程内单调时基截止，不落盘，恢复时按当前时基重算。
+- **非终态中断恢复**：进程退出时处于非终态（`running`/`waiting` 等）的条目，重启后标记为 `failed`（"执行被中断"的真实语义），**不静默改写为 `canceled`**（`canceled` 专指用户主动取消）。`failed` 为终态，不计入 `max_concurrent` 配额，故不会出现僵尸条目导致后续提交被 BUSY 拒绝。
+- **自动恢复**：若 `redispatch_max > 0` 且预算未耗尽，恢复时按 `redispatch_delay_ms` 重新布防重派，经 `airy_work_hall_redispatch_once()` 以持久化输入副本重新提交执行；预算关闭时不布防，条目保持 `failed` 可查。
+- 终态（`completed`/`failed`/`canceled`/`skipped`）重启后原样保留，不被改写。
+
 ## 5. Plan → TaskFlow DAG 适配层
 
 头文件：`agentrt/atoms/coreloopthree/include/plan_to_dag.h`
@@ -138,6 +146,7 @@ ecosystem/agents 下真实执行（Python/Rust）
 
 - 工作大厅基础闭环：create → 注册 handler → submit → wait → status
 - 工作大厅列表与取消：list 非空；cancel 更新看板状态
+- 重启恢复（`test_work_hall_recovery.c`）：执行中重启后非终态条目标记 `failed` 而非静默 `canceled`；输入副本/重派预算持久化保真；预算内重派恢复至 `completed`；预算关闭不布防；终态原样保留
 
 ## 10. 相关文档
 

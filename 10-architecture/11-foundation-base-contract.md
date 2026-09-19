@@ -1,6 +1,6 @@
 # 基石底座契约（Foundation Base Contract）
 
-> 状态：生效（v0.1.3，2026-08-23）
+> 状态：生效（v0.1.3，2026-08-23；2026-09-19 登记 gateway hall.* 直读例外，见 §5）
 > 适用范围：AirymaxRT 用户态工程（agentrt 运行时仓库及其叶子仓库）
 
 ## 1. 定位
@@ -56,6 +56,8 @@ AirymaxRT 的目标是成为智能体运行的行业标准底座。为此必须�
 3. **扩展服务层**：`daemons` 的每个 daemon 可独立替换/新增；`protocols` 可扩展新协议适配器（A2A、MCP、AgentsIPC）；`sdk` 多语言客户端随协议演进。
 
 **依赖方向铁律**（与唯一 concrete loop 原则一致）：服务层与社区插件**只依赖四模块的公开契约**，禁止依赖四模块的内部实现细节；四模块内部不得反向依赖服务层。唯一允许的例外：基石可构建期依赖上文定义的"底座基础设施"（`heapstore`、`daemons/common` 的 `svc_common`），该依赖视为对统一基础库的延伸，不构成反向依赖业务 daemon。
+
+**登记例外（2026-09-19）**：gateway 的 `hall.*` 命名空间（`gateway/src/biz/gateway_biz_hall.c`）直接读取运行时写入的持久化 SSoT 文件（`$AIRY_HOME/data/agentrt/state/work_hall_state.json` 与 `agentrt/hall/<tenant>/<task>/<cat>/events.json`），合并 agent_d 在线花名册后对外提供统一看板。该直读**不构成**依赖方向违规：它是数据契约（文件格式）的只读消费，非代码符号依赖；写入方唯一（hall 宿主进程），gateway 不写文件、文件缺失时返回空看板（fail-open）、跨进程事件序以 `(ts_utc, seq)` 排序。若未来看板需要更强一致性保障，可演进为 hall 查询服务（归 0.2.x 评估）。
 
 ## 6. 生态繁荣前提
 

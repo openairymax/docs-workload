@@ -2,8 +2,8 @@
 
 > **文档定位**：AirymaxRT（agentrt）提示词压缩（Prompt Compression）方案设计与选型（A/B 验证）
 > **版本**：0.1.0
-> **更新**：2026-09-17
-> **状态**：L1 规则裁剪已落地（`mem.compress` 方法面）；L2/L3 按 A/B 门禁分阶段推进
+> **更新**：2026-09-19
+> **状态**：L1 规则裁剪与 L2 抽取摘要已落地（`mem.compress` 方法面）；L2 默认关，须过最小 A/B 门禁（`acr`/`ttft`/灰度开关，fail-closed）方可生效；L3 / `llm_summarize` 未实现，归 0.1.19
 > **上级文档**：[语义缓存与上下文台账](13-semantic-cache-context-ledger.md) · [系统架构总览](01-system-architecture.md)
 
 ---
@@ -70,7 +70,7 @@ LLM 上下文窗口是有限且昂贵的资源。长会话中历史消息、工�
 窗口超预算（warn=true）
   │
   ├─ L1 规则裁剪（默认开）→ 达标即止
-  ├─ L2 抽取式摘要（默认开）→ 仍超则继续
+  ├─ L2 抽取式摘要（默认关，须过 A/B 门禁）→ 仍超则继续
   └─ L3 LLM 摘要（A/B 达标后灰度）→ 兜底
   │
   ▼
@@ -80,6 +80,8 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 ---
 
 ## 4. A/B 验证设计
+
+> **实现状态**：最小 A/B 门禁已落地（`compress.h` / `compress.c`）——以 `acr`（答案保真率，阈值 ≥0.95）、`ttft_ms`（首字延迟，阈值 ≤800ms）、灰度开关为输入，数据不可用（负值）一律拒绝（fail-closed）；门禁状态经 `mem.compress` 响应与 `/stats mem` 暴露。完整离线基准集评测、在线灰度放量与阈值策略外置归 0.2.x（L3 依赖的 `llm_summarize` 归 0.1.19）。
 
 ### 4.1 实验设置
 
@@ -98,7 +100,8 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 
 ### 4.3 放量规则
 
-- L1 / L2：离线达标即默认开启（低风险）。
+- L1：离线达标即默认开启（低风险）。
+- L2：**默认关闭**，配置显式开启后仍须门禁放行（`acr`/`ttft` 达标 + 灰度开）方生效（fail-closed）。
 - L3：离线达标 → 在线 10% 灰度 24h → 50% 24h → 100%；任一步骤指标不达标立即回退并记录原因（台账 `history` 完整回放）。
 
 ### 4.4 可回退性
@@ -112,20 +115,22 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 
 ```json
 {
-  "compression": {
-    "enabled": true,
-    "strategy": ["truncate", "extract", "llm_summarize"],
-    "max_tool_tokens": 1024,
-    "max_turns": 20,
-    "llm_summarize": {
-      "enabled": false,          // A/B 达标后置 true
-      "model_role": "think1_fast_model",
-      "grayscale": 0.0           // 0.0~1.0 灰度比例
-    },
-    "dedup": true
+  "compress": {
+    "l1_enabled": true,
+    "l2_enabled": false,          // 默认关；显式开启后仍须 gate 放行
+    "gate": {
+      "grayscale": false,         // 灰度总开关（默认关 → fail-closed）
+      "acr": -1.0,                // 实测答案保真率；< 0 表示数据不可用（拒绝）
+      "ttft_ms": -1.0             // 实测首字延迟 ms；< 0 表示数据不可用（拒绝）
+    }
+  },
+  "token": {
+    "model": ""                   // 台账计数模型声明；空 → token_standard 默认
   }
 }
 ```
+
+> 环境变量等价注入：`AIRY_MEM_COMPRESS_GATE_ACR` / `AIRY_MEM_COMPRESS_GATE_TTFT_MS`。`llm_summarize` 配置面未实现（L3 归 0.1.19）；max_tool_tokens / max_turns / dedup 经 `mem.compress` 参数面声明（默认 1024 / 20 / 开）。
 
 ---
 

@@ -2,8 +2,8 @@
 
 > **文档定位**：AirymaxRT（agentrt）语义缓存（Semantic Cache）与上下文台账（Context Ledger）的公开设计
 > **版本**：0.1.0
-> **更新**：2026-09-17
-> **状态**：已实现（语义缓存与台账内嵌于 mem_d；命中率、台账与 Token 计费经 `/stats mem`、`/stats llm` 用户面可见）
+> **更新**：2026-09-19
+> **状态**：已实现（语义缓存与台账内嵌于 mem_d；命中率、台账与 Token 计费经 `/stats mem`、`/stats llm` 用户面可见；2026-09-19 B5 安全门禁落地——缓存准入 `cacheable` 声明门 + 敏感面二次拒绝，台账计数模型声明注入）
 > **上级文档**：[系统架构总览](01-system-architecture.md) · [推理语言网关](12-language-gateway.md)
 
 ---
@@ -106,6 +106,8 @@ mem.cache 条目（复用 records[] 存储，type=cache）：
 - 缓存命中响应与原始响应格式一致，仅附加 `cache_hit: true` 与 `cache_id` 元数据。
 - 缓存引擎异常（写满/损坏）→ 自动降级为直连 LLM，不阻断主流程。
 
+> **实现状态**：准入双门已落地——调用方 `cacheable` 显式声明（llm_d `service_request.c`：未声明不入缓存）+ mem_d 侧 `mem_cache_admit()` 敏感面二次拒绝（`cache_handlers.c`：api_key、私钥路径、bearer token 等内置黑名单）；敏感面用例见 `test_cache.c`。"可配置 mask 规则"未实现，归 0.2.x。
+
 ### 3.6 JSON-RPC 接口（mem_d 扩展）
 
 | 方法 | 参数 | 返回 |
@@ -118,6 +120,8 @@ mem.cache 条目（复用 records[] 存储，type=cache）：
 ### 3.7 命中率遥测
 
 `mem.cache_stats` 输出 `hit_rate`（命中/总查询），供观察面（monit_d，0.1.9 M4 吸收 observe_d）聚合；命中率低于阈值（默认 0.3）时提示缓存配置需调整（阈值/容量），但不自动变更（防抖动）。
+
+> **实现状态**：`hit_rate` 统计与输出已实现（`cache.c`）；"低命中提示"未实现，归 0.2.x。
 
 ---
 

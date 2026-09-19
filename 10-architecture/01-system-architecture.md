@@ -367,7 +367,7 @@ Airymax 系统当前包含 15 个用户态服务（Daemon，0.1.9 M4 整编稳�
 | notify_d     | 事件扇出 pub/sub：WS/SSE/Unix socket 广播 + 环形事件队列 | monit_d（告警通知） |
 | hook_d       | Hook 挂点服务面（薄壳，M3 拆库后仅链 `airy_coreloop_hooks`）；机制实现在 atoms/coreloopthree | atoms(coreloopthree), Cupolas |
 | mem_d        | 持久化记忆服务：写/检索/读/删/recent/evolve、KB 知识库、JSONL 持久化 | HeapStore, MemoryRovol |
-| agent_d      | Agent 本地生命周期 + 执行循环引擎：run/run_stream/run_cancel + spawn/invoke/cancel/list/count | llm_d, tool_d, think_d（总线调用） |
+| agent_d      | Agent 本地生命周期 + 执行循环引擎：run/run_stream/run_cancel + spawn/invoke/cancel/list/count；run_stream 为真增量转发（内部经 llm.complete_stream，dlen 权威、分片不截断、栈缓冲超限自动堆扩容），整轮落盘 think/llm/tool 分段耗时（AIRY_RS_K_THINK_MS/LLM_MS/TOOL_MS） | llm_d, tool_d, think_d（总线调用） |
 | a2a_d        | 跨 Agent（A2A）协议：Agent Card 注册/发现、A2A 任务状态机、消息投递 | 各 agent 实例 |
 | think_d      | 认知服务面：think.process/orchestrate/lang_process/review/get_stats——认知引擎唯一服务面 | atoms(cognition), llm_d |
 | cupolas_d    | 安全 PDP：cupolas.*/policy.* 权限裁定、策略版本/回滚、vault/entitlements/netsec 单点 | 各 daemon（PEP 本地执行） |

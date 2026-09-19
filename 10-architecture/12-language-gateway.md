@@ -2,8 +2,8 @@
 
 > **文档定位**：AirymaxRT（agentrt）推理语言全生命周期管理网关（Inference Language Gateway）与模型 Tokenizer 特征校准的公开设计
 > **版本**：0.1.0  
-> **更新**：2026-08-24  
-> **状态**：已实现    
+> **更新**：2026-09-19  
+> **状态**：已实现（2026-09-19 B6 收敛——校准异步化、画像容量单一 SSoT + 越界 fail-fast、路由阈值画像化、`transformed_input` 名实一致）
 
 ***
 
@@ -11,11 +11,11 @@
 
 用户输入的自然语言不直接进入模型，必须经过网关的标准化处理，转变为**内部标准数据格式（Canonical Data Format）**后再路由给具体模型。推理语言网关在输入环节完成"省 Token 系统工程"：以纯本地信号提取与多因子路由决策，为每一次 LLM 调用选择最优推理语言（在体验无损的前提下最大化 Token 效率），并通过语言约束 System Prompt 与输出后处理保障输出质量。
 
-模型 Tokenizer 特征（`lang_ratio` = 中文 token 数 / 英文 token 数）是路由决策的核心输入，由独立校准模块产出：系统启动时对所有已配置模型自动校准，此后每 100 次指令自动重校准（模型版本升级、Tokenizer 变化后画像自动刷新）。
+模型 Tokenizer 特征（`lang_ratio` = 中文 token 数 / 英文 token 数）是路由决策的核心输入，由独立校准模块产出：校准经后台 worker 异步执行，首轮校准不阻塞请求路径（未校准模型以启发式路由渐进降级），此后每 100 次指令自动重校准（模型版本升级、Tokenizer 变化后画像自动刷新）。
 
 ### 1.1 设计原则
 
-- **模块化**：各阶段为独立源文件（信号提取 / 路由 / 输入转换 / 输出后处理 / 校准），策略参数可配置，后续策略升级不改变公共 API。
+- **模块化**：各阶段为独立源文件（信号提取 / 路由 / System Prompt 注入 / 输出后处理 / 校准），策略参数可配置，后续策略升级不改变公共 API。
 - **零 LLM 成本**：信号提取与路由决策为纯本地计算，不产生任何 Token 消耗——省 Token 从输入环节开始。
 - **渐进式降级**：llm_d 不可用 / 模型未校准时，路由降级为启发式决策，不阻断主流程。
 - **输出语言跟随用户**：推理语言可按 Token 效率切换，输出语言默认跟随用户输入语言，保证体验一致性。
@@ -57,7 +57,7 @@ atoms/coreloopthree/
     ├── lang_gateway.c                # 主控制器（三阶段编排 + 生命周期）
     ├── signal_extractor.c            # Phase 1 信号提取
     ├── lang_router.c                 # Phase 1 多因子路由决策
-    ├── input_transformer.c           # Phase 2 System Prompt 注入 + 输入转换
+    ├── system_prompt.c                # Phase 2 System Prompt 注入
     ├── output_post_processor.c       # Phase 3 输出后处理
     └── calibrator.c                  # Tokenizer 特征校准 + 画像持久化
 ```
@@ -75,7 +75,7 @@ atoms/coreloopthree/
 | `signals` | Phase 1 | 检测语言 / 置信度 / 任务类型 / 历史 Token / 代码含量 |
 | `routing` | Phase 1 | 推理语言 / 输出语言 / 决策原因 / 决策链（JSON） |
 | `system_prompt` | Phase 2 | 语言约束 System Prompt 注入物 |
-| `transformed_input` | Phase 2 | 输入转换产物（占位符保护） |
+| `transformed_input` | Phase 2 | 输入直通副本（RPC 契约字段，恒等于 `raw_input`；输入翻译为未来可插拔扩展点） |
 | `final_output` | Phase 3 | 最终输出 |
 | `telemetry_json` | 全程 | 检测语言 / 推理语言 / 输出语言 / 决策原因 / 决策链 |
 
@@ -89,8 +89,10 @@ atoms/coreloopthree/
 |----|------|------|
 | 1. 硬规则 | 文化/政策类任务 → 强制中文 | 不可逾越（成语/典故/诗词/政策/法规等） |
 | 2. 模型能力 | Qwen/DeepSeek + 代码/数学 → 中文推理 | 中文在代码/数学任务上推理更优 |
-| 3. 输入对齐 | 输入英文 + ratio>1.2 → 英文；输入中文 + ratio<0.85 → 中文 | 推理语言与输入语言一致，免翻译开销 |
-| 4. 性价比 | ratio>1.35 → 英文；ratio<0.85 → 中文；中庸区间 → 模型原生语言 | 最大 Token 效率 |
+| 3. 输入对齐 | 输入英文 + ratio>ratio_high → 英文；输入中文 + ratio<ratio_low → 中文 | 推理语言与输入语言一致，免翻译开销 |
+| 4. 性价比 | ratio>ratio_high → 英文；ratio<ratio_low → 中文；中庸区间 → 模型原生语言 | 最大 Token 效率 |
+
+切换阈值（`ratio_high` / `ratio_low`）存于模型画像，与画像参数同源同值：修改画像阈值即改变路由行为，单一权威默认 1.35 / 0.85（画像未携带阈值时回退）。层 3 与层 4 阈值同源：层 3 捕获输入语言与效率方向一致的请求（推理/输出全对齐），层 4 捕获方向相反的请求（仅切换推理语言，输出跟随用户输入）。
 
 输出语言默认跟随用户输入语言（硬规则强制时除外）。模型画像缺失时仅执行硬规则 + 输入对齐（降级不阻断）。
 
@@ -117,9 +119,11 @@ lang_ratio = (zh_tokens_样本1 + zh_tokens_样本2) / 2
 | 启动校准 | 网关创建时 | 对所有已配置模型（llm_d `list_models`）自动校准一次 |
 | 周期校准 | 每 100 次指令 | 指令计数（tick）达到阈值自动重校准并清零 |
 
+> **实现状态**：校准已移出请求路径——创建时仅将待校准模型投递至**后台 worker（懒启动，首次投递才建线程）**，并做 pending 合并；首轮对话**不阻塞**，未校准模型以启发式路由渐进降级。画像容量为单一 SSoT（`AIRY_LANG_PROFILE_MAX`，`_Static_assert` 绑定结构体数组），写入越界**整批拒绝 fail-fast**，不部分接受、不静默截断。路由切换阈值 `ratio_high` / `ratio_low` 由画像读取（缺省回退 SSoT 宏），改画像即改阈值。
+
 ### 5.3 画像持久化
 
-模型画像（model_id / provider / family / native_lang / lang_ratio / calibrated_at）持久化于 `$AIRY_DATA_DIR/agentrt/lang/profiles.json`，重启直接加载避免重复校准。
+模型画像（model_id / provider / family / native_lang / lang_ratio / lang_confidence / ratio_high / ratio_low / calibrated_at）持久化于 `$AIRY_DATA_DIR/agentrt/lang/profiles.json`（version 2），重启直接加载避免重复校准；旧版文件无阈值字段时以网关配置种子回填。`ratio_high` / `ratio_low` 即路由切换阈值，网关统计接口逐模型输出，可在运行时验证阈值生效。
 
 ### 5.4 原生语言推断
 
