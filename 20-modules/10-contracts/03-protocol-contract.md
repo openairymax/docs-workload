@@ -486,7 +486,7 @@ Content-Type: application/json
 
 系统调用函数返回 `airy_err_t` 类型 (整数错误码):
 
-> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，尚未创建。类型 `airy_err_t = int32_t` 定义于 `airy_types.h:41`。本表与 `docs/AirymaxOS/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。
+> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，尚未创建。类型 `airy_err_t = int32_t` 定义于 `airy_types.h:41`。本表与 `docs/docs-linux/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。
 
 ```c
 typedef int32_t airy_err_t;
@@ -688,7 +688,7 @@ airy_request_total{method="llm.complete",status="success"} 1234
 
 ### 7.1 系统调用错误码
 
-> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，尚未创建。类型 `airy_err_t = int32_t` 定义于 `airy_types.h:41`。本表与 `docs/AirymaxOS/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。成功码统一为 `AIRY_EOK = 0`（不再使用 `AIRY_OK`）。
+> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，尚未创建。类型 `airy_err_t = int32_t` 定义于 `airy_types.h:41`。本表与 `docs/docs-linux/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。成功码统一为 `AIRY_EOK = 0`（不再使用 `AIRY_OK`）。
 
 错误码定义在 [`agentrt/commons/utils/error/include/error.h`](../../agentrt/commons/utils/error/include/error.h) 中（`AIRY_ERR_*` 扩展码），`airy_err_t` 类型与 `AIRY_E*` POSIX 码定义于 [`agentrt/commons/include/airy_types.h`](../../agentrt/commons/include/airy_types.h)（方案 A SSoT 权威源）：
 

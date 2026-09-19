@@ -73,7 +73,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 **核心数据结构**：
 
-- `airy_work_hall_config_t` — `max_concurrent`（默认 8）、`default_timeout_ms`（默认 30000）、`agent_d_socket`（agent_d Unix socket 路径）。
+- `airy_work_hall_config_t` — `max_concurrent`（默认 8）、`default_timeout_ms`（默认 300000，可经环境变量 `AIRY_WORK_HALL_TIMEOUT_MS` 覆盖）、`agent_d_socket`（agent_d Unix socket 路径）。
 - `airy_work_hall_entry_t` — 看板条目快照：`execution_id/workflow_id/workflow_name/state/progress/started_at/completed_at/task_id`。
 - 状态取值：`pending/ready/running/waiting/completed/failed/canceled/skipped/retrying`。
 

@@ -12,7 +12,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 AirymaxAgentRT（极境智能体运行底座平台工程）是用户态 AI Agent 运行时，定位为**微核心**（micro-core）。本文档中心覆盖 agentrt 的需求规格、系统架构、模块设计、对外接口和应用开发。
 
-> **工程标准**: agentrt 与 agent-linux 共用一套工程标准，物理宿主在 [`docs/AirymaxOS/50-engineering-standards/`](../AirymaxOS/50-engineering-standards/)，通过符号链接 `50-engineering-standards` 引用。
+> **工程标准**: agentrt 与 agent-linux 共用一套工程标准，物理宿主在 [`docs/docs-linux/50-engineering-standards/`](../docs-linux/50-engineering-standards/)，通过符号链接 `50-engineering-standards` 引用。
 
 ---
 
@@ -118,7 +118,7 @@ Agent 开发者指南、SDK、CLI 工具与部署：
 ## 🏗️ 目录结构
 
 ```
-docs/AirymaxRT/
+docs/docs-workload/
 ├── README.md                          本文件（英文版）
 ├── README_zh.md                       本文件（中文版）
 ├── TERMINOLOGY.md                     agentrt 术语表
@@ -175,8 +175,8 @@ Airymax 文档遵循**完美主义原则 (A-4)**：
 
 ## 🔗 相关文档
 
-- [AirymaxOS 文档中心](../AirymaxOS/README.md) — agent-linux 智能体操作系统文档
-- [Airymax 开放标准](../OpenStandards/README.md) — 7 主题开放标准体系
+- [AirymaxOS 文档中心](../docs-linux/README.md) — agent-linux 智能体操作系统文档
+- [Airymax 开放标准](../openstandards/README.md) — 7 主题开放标准体系
 - [工程标准手册](50-engineering-standards/00-engineering-standards-handbook.md) — 共享工程标准
 - [统一术语表](TERMINOLOGY.md) — agentrt 术语表
 

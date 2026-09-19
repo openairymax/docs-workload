@@ -1,7 +1,7 @@
 Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 "From data intelligence emerges."
 
-> **⚠️ 弃用声明**（v6.0 修复）：本文档为历史归档版本，已过时且不再维护。权威版本请参考 [docs/AirymaxOS/10-architecture/06-iron9-shared-model.md](../../AirymaxOS/10-architecture/06-iron9-shared-model.md)。本文档中的以下内容已失效：
+> **⚠️ 弃用声明**（v6.0 修复）：本文档为历史归档版本，已过时且不再维护。权威版本请参考 [docs/docs-linux/10-architecture/06-iron9-shared-model.md](../../docs-linux/10-architecture/06-iron9-shared-model.md)。本文档中的以下内容已失效：
 > - `kernel/include/airymax/` 路径应为 `kernel/include/uapi/linux/airymax/`
 > - "LSM 钩子 252 ID" 应为 250 ID
 > - "SCHED_EXT 调度类编号" 应为"不使用 sched_ext"
@@ -14,7 +14,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 > **文档版本**：0.1.1（文档体系完成）/ 1.0.1（开发）\
 > **最后更新**：2026-07-10\
 > **上级文档**：[AirymaxAgentRT 文档中心](README.md)\
-> **权威来源**：AirymaxOS [`50-engineering-standards/120-cross-project-code-sharing.md`](../../AirymaxOS/50-engineering-standards/120-cross-project-code-sharing.md)（SSoT）
+> **权威来源**：AirymaxOS [`50-engineering-standards/120-cross-project-code-sharing.md`](../../docs-linux/50-engineering-standards/120-cross-project-code-sharing.md)（SSoT）
 
 ---
 
@@ -67,7 +67,7 @@ IRON-9 v2 将 agentrt 与 agent-linux 之间的共享内容分为三个层级：
 - 使用内核 UAPI 类型（`__u32`/`__u16`/`__u64`/`__u8`），不使用 `uint32_t` 等 C 标准库类型
 - **禁止使用 `float` 类型**——内核态不支持浮点运算，需改用定点数（Q16.16）或下沉用户态
 
-**10 个 [SC] 共享头文件**（SSoT 权威清单，对齐 `docs/AirymaxRT/50-engineering-standards/120-cross-project-code-sharing.md` §2.1，两端逐字节相同）：
+**10 个 [SC] 共享头文件**（SSoT 权威清单，对齐 `docs/docs-workload/50-engineering-standards/120-cross-project-code-sharing.md` §2.1，两端逐字节相同）：
 
 | # | 头文件 | 物理路径 | 共享内容 |
 |---|--------|---------|---------|
@@ -89,7 +89,7 @@ IRON-9 v2 将 agentrt 与 agent-linux 之间的共享内容分为三个层级：
 - agentrt 侧使用 JSON-RPC 风格高层 API（如 `airy_sys_task_submit(input, input_len, timeout_ms, out_output)`）
 - agent-linux 侧使用编号 syscall 风格（如 `#512 airy_sys_task_submit(task_desc, priority)`）
 - SDK 层签名确实同源（同一份源码两端编译）
-- 详细的语义映射表见 AirymaxOS [`30-interfaces/05-syscall-semantic-mapping.md`](../../AirymaxOS/30-interfaces/05-syscall-semantic-mapping.md)
+- 详细的语义映射表见 AirymaxOS [`30-interfaces/05-syscall-semantic-mapping.md`](../../docs-linux/30-interfaces/05-syscall-semantic-mapping.md)
 
 **[SS] 语义同源映射示例**：
 
@@ -152,7 +152,7 @@ struct airy_ipc_msg_hdr {
 5. 总大小：128 字节
 6. **禁止在 agentrt 文档中重新定义此结构体**——应通过 `#include <airymax/ipc.h>` 引用
 
-> **SSoT 声明**：本文档中 IPC 128B 消息头的定义以 AirymaxOS [`50-engineering-standards/120-cross-project-code-sharing.md`](../../AirymaxOS/50-engineering-standards/120-cross-project-code-sharing.md) §Layout C 为单一数据源。任何 agentrt 文档中的 IPC 消息头定义必须与此 SSoT 逐字节一致，或直接 `#include <airymax/ipc.h>` 引用。
+> **SSoT 声明**：本文档中 IPC 128B 消息头的定义以 AirymaxOS [`50-engineering-standards/120-cross-project-code-sharing.md`](../../docs-linux/50-engineering-standards/120-cross-project-code-sharing.md) §Layout C 为单一数据源。任何 agentrt 文档中的 IPC 消息头定义必须与此 SSoT 逐字节一致，或直接 `#include <airymax/ipc.h>` 引用。
 
 ### 3.3 任务描述符 magic
 
@@ -283,7 +283,7 @@ Airymax 体系遵循**函数前缀与共享层级对齐**原则——函数前�
 3. **禁止使用 `agentrt_*` 前缀**：仓库名 `agentrt` 是工程组织名称，不应作为函数前缀，避免"仓库名 = 前缀名"的混淆。如需引用仓库本身，使用全称 `agentrt`。
 4. **`agentos_*` 与 `airymaxos_*` 已废弃**：0.1.1 完成改名后，这两个前缀不再使用。所有遗留引用已替换为 `airy_*`。**禁止**生成兼容别名头（如 `agentos_compat_aliases.h`），**禁止**双轨制。
 
-> **SSoT 声明**：函数前缀命名规范的权威定义见 AirymaxOS [`50-engineering-standards/10-coding-style/coding_conventions.md` Part IV §4.4.2](../../AirymaxOS/50-engineering-standards/10-coding-style/coding_conventions.md)。agentrt 文档中的前缀描述必须与此 SSoT 一致。
+> **SSoT 声明**：函数前缀命名规范的权威定义见 AirymaxOS [`50-engineering-standards/10-coding-style/coding_conventions.md` Part IV §4.4.2](../../docs-linux/50-engineering-standards/10-coding-style/coding_conventions.md)。agentrt 文档中的前缀描述必须与此 SSoT 一致。
 
 ---
 

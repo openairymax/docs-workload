@@ -12,7 +12,7 @@
 
 ```bash
 # 1. 进入docker目录
-cd docs/AirymaxRT/30-interfaces/40-docker
+cd docs/docs-workload/30-interfaces/40-docker
 
 # 2. 配置环境变量（可选）
 cp .env.example .env
@@ -102,7 +102,7 @@ services:
   dev:
     build:
       context: ../../
-      dockerfile: docs/AirymaxRT/30-interfaces/40-docker/Dockerfile.dev
+      dockerfile: docs/docs-workload/30-interfaces/40-docker/Dockerfile.dev
     volumes:
       - ../..:/workspace/Airymax
     working_dir: /workspace/agentrt/build

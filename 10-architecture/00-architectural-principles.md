@@ -917,7 +917,7 @@ R(t) = e^(-t/tau)
 
 **错误码体系（`agentrt/commons/utils/error/include/error.h` + `agentrt/commons/include/airy_types.h`，SSoT 权威源）**：
 
-> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，当前尚未创建。`airy_err_t` 类型定义见 `airy_types.h:41`。本节示例必须与 `docs/AirymaxOS/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。
+> **SSoT 声明**：错误码权威定义位于 `agentrt/commons/utils/error/include/error.h`（`AIRY_ERR_*` 扩展码）和 `agentrt/commons/include/airy_types.h`（`airy_err_t` 类型 + `AIRY_E*` POSIX 码）。`airymax/error.h` 为规划中的 [SC] 共享路径，当前尚未创建。`airy_err_t` 类型定义见 `airy_types.h:41`。本节示例必须与 `docs/docs-linux/50-engineering-standards/120-cross-project-code-sharing.md` §2.5（方案 A：POSIX errno 负值）逐字节一致。
 
 ```c
 /* agentrt/commons/include/airy_types.h —— airy_err_t 类型 + AIRY_E* POSIX 码（权威源） */
@@ -1000,7 +1000,7 @@ airy_err_chain_t airy_err_wrap(
 | 规范文档 | `docs/50-engineering-standards/` | 工程标准、编码规范、契约 |
 | 接口文档 | `docs/30-interfaces/` | 系统调用、SDK、算法、运行时接口 |
 | 应用开发 | `docs/140-application-development/` | 创建Agent/Skill、测试、迁移、最佳实践 |
-| 开放标准 | `docs/OpenStandards/` | Airymax 开放标准体系 |
+| 开放标准 | `docs/openstandards/` | Airymax 开放标准体系 |
 
 **实施规则**：
 
@@ -1524,7 +1524,7 @@ python scripts/check_error_i18n.py --lang zh-CN,en-US
 | [记忆系统架构](10-architecture/03-memoryrovol.md) | 原则 C-3、C-4 的技术实现 |
 | [系统调用规范](10-architecture/05-syscall.md) | 原则 K-2、K-3 的接口规范 |
 | [C 安全编程规范](50-engineering-standards/10-coding-style/C_Cpp_secure_coding_standard.md) | 原则 E-1、E-3 的编码落实 |
-| [统一术语表](../../AirymaxOS/TERMINOLOGY.md) | 本文档使用的术语定义 |
+| [统一术语表](../../docs-linux/TERMINOLOGY.md) | 本文档使用的术语定义 |
 
 ---
 
