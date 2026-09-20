@@ -32,7 +32,7 @@ Python SDK 将 Airymax 的五维正交设计原则深度融入 Python 语言特�
 pip install agentrt
 
 # 从源码安装
-git clone https://gitee.com/spharx/agentrt.git
+git clone git@atomgit.com:openairymax/agentrt.git
 cd agentrt/bindings/python
 pip install -e .
 ```

@@ -27,13 +27,13 @@ Airymax TypeScript SDK 提供 TypeScript/JavaScript 客户端，用于与 Airyma
 
 ```bash
 # npm
-npm install @agentrt/sdk
+npm install @openairymax/agentrt
 
 # yarn
-yarn add @agentrt/sdk
+yarn add @openairymax/agentrt
 
 # pnpm
-pnpm add @agentrt/sdk
+pnpm add @openairymax/agentrt
 ```
 
 ---
@@ -43,7 +43,7 @@ pnpm add @agentrt/sdk
 ### 初始化客户端
 
 ```typescript
-import { AgentRTClient } from '@agentrt/sdk';
+import { AgentRTClient } from '@openairymax/agentrt';
 
 const client = new AgentRTClient({
   endpoint: 'http://localhost:8080',
@@ -387,7 +387,7 @@ import {
   PermissionDeniedError,
   TimeoutError,
   ValidationError,
-} from '@agentrt/sdk';
+} from '@openairymax/agentrt';
 
 try {
   const agent = await client.agents.get('agent_nonexistent');
@@ -442,8 +442,8 @@ const client = new AgentRTClient({
 ## 🧪 测试
 
 ```typescript
-import { AgentRTClient } from '@agentrt/sdk';
-import { MockAgentRTClient } from '@agentrt/sdk/testing';
+import { AgentRTClient } from '@openairymax/agentrt';
+import { MockAgentRTClient } from '@openairymax/agentrt/testing';
 
 // 使用 Mock 客户端进行单元测试
 const mockClient = new MockAgentRTClient();

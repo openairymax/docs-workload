@@ -28,7 +28,7 @@ Go SDK 将 Airymax 的五维正交设计原则深度融入 Go 语言特性中：
 ## 📦 安装
 
 ```bash
-go get github.com/spharx/agentrt-go
+go get github.com/openairymax/agentrt-go
 ```
 
 ---
@@ -45,7 +45,7 @@ import (
     "fmt"
     "log"
     
-    "github.com/spharx/agentrt-go"
+    "github.com/openairymax/agentrt-go"
 )
 
 func main() {
@@ -107,7 +107,7 @@ import (
     "fmt"
     "log"
     
-    "github.com/spharx/agentrt-go"
+    "github.com/openairymax/agentrt-go"
 )
 
 func main() {
@@ -370,7 +370,7 @@ if err != nil {
 ## ⚠️ 错误处理
 
 ```go
-import "github.com/spharx/agentrt-go"
+import "github.com/openairymax/agentrt-go"
 
 taskID, err := agent.SubmitTask(ctx, req)
 if err != nil {
@@ -401,8 +401,8 @@ import (
     "context"
     "testing"
     
-    "github.com/spharx/agentrt-go"
-    "github.com/spharx/agentrt-go/testing"
+    "github.com/openairymax/agentrt-go"
+    "github.com/openairymax/agentrt-go/testing"
 )
 
 func TestAgentSubmitTask(t *testing.T) {

@@ -313,10 +313,10 @@ airy_request_duration_seconds_count 300.000
 
 ```bash
 # 1. 拉取新版本
-docker pull spharx/agentrt:v0.1.0
+docker pull openairymax/agentrt:v0.1.0
 
 # 2. 更新镜像标签
-sed -i 's/image: spharx\/agentrt:.*/image: spharx\/agentrt:v0.1.0/' docker-compose.yml
+sed -i 's/image: openairymax\/agentrt:.*/image: openairymax\/agentrt:v0.1.0/' docker-compose.yml
 
 # 3. 逐个重启服务
 docker-compose up -d --no-deps gateway     # 先重启gateway
@@ -353,7 +353,7 @@ docker-compose down
 docker-compose up -d
 
 # 或使用特定镜像标签
-docker tag spharx/agentrt:v0.0.3 spharx/agentrt:rollback
+docker tag openairymax/agentrt:v0.0.3 openairymax/agentrt:rollback
 docker-compose up -d
 ```
 
@@ -492,11 +492,11 @@ docker-compose logs --tail=50
 
 ## 📞 技术支持
 
-- **Docker Hub**: https://hub.docker.com/r/spharx/agentrt
-- **GitHub Issues**: https://github.com/spharx/agentrt/issues?q=is%3Aissue+is%3Aopen+label%3Adocker
-- **文档**: https://docs.agentrt.dev/docker
+- **镜像仓库**: https://hub.docker.com/r/openairymax/agentrt
+- **问题反馈 (Issues)**: https://atomgit.com/openairymax/agentrt/issues?q=is%3Aissue+is%3Aopen+label%3Adocker
+- **文档**: https://atomgit.com/openairymax/docs
 
 ---
 
 **最后更新**: 2026-04-28  
-**维护者**: SPHARX DevOps Team
+**维护者**: AgentRT 开源维护团队
