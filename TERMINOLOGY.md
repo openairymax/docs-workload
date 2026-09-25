@@ -3,7 +3,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 # Airymax 统一术语表
 > **文档定位**：Airymax 统一术语表\
-> **最后更新**：2026-09-13（0.1.16 术语定版）\
+> **最后更新**：2026-09-25（0.1.19 术语定版：新增 Slot / Atom / Composite / Facade）\
 > **上级文档**：[Airymax Documentation Center — 文档中心](README.md)
 
 ---
@@ -129,6 +129,20 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
+### Atom / 原子件
+
+**定义**: 体系的最小实现单元 —— 填入某个能力格（Slot）、不可再分、只含机制不含策略的实现件。原子件是「件」，与容纳它的「格」分离：**格固定不变，件可替换**。原子件准入以三问裁定（是否机制 / 是否收敛型抽象 / 是否 N≥3 复用），不满足者不得造件。
+
+**标准名称**: 原子件 (Atom)
+
+**旧称/禁止使用**: "原子原语"、"原子组件"、"Atomic"（形容词不作可数名词，且与 C11 `<stdatomic.h>` 冲突）
+
+**代码目录**: `agentrt/atoms/`（各原子件按所属能力格归入模块）
+
+**参见**: Slot（能力格）、Composite（组合件）、Facade（形态面）、Atoms（微核心系统层）
+
+---
+
 ### Atoms / 微核心系统层
 
 **定义**: AirymaxRT 的微核心系统层源码区，聚合微核心（CoreKern）及其上方的原子能力模块（系统调用层 AirymaxSyscall、三层认知循环 CoreLoopThree、任务流引擎 TaskFlow 等）。本层只提供机制，不含业务策略。
@@ -160,6 +174,18 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 **代码目录**: `agentrt/commons/`
 
 **参见**: CoreKern（微核心）、Daemons（用户态服务层）、ErrorCodeSystem（统一错误码体系）、IPC（进程间通信）
+
+---
+
+### Composite / 组合件
+
+**定义**: 由两个及以上原子件（Atom）按装配算子 `⊗` 组合得到的组件，是「功能是组合形成的」这一原则的产物。组合件在**装配期**成型（进程内、函数调用）；跨进程组合由编排算子 `⊙` 产生系统级复合。装配须满足五性质：类型律（`A×A→C/F`、`C×A→C/F`）、地位律（`F⊗F` 非法）、闭合律、结合律、幂等律。
+
+**标准名称**: 组合件 (Composite)
+
+**旧称/禁止使用**: "复合件"、"合成体"、"组件树"、"composition"
+
+**参见**: Atom（原子件）、Facade（形态面）、Slot（能力格）
 
 ---
 
@@ -253,6 +279,22 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 **禁止**: C 内核代码中使用十六进制错误码；SDK 中使用负整数错误码
 
 **参见**: JSON-RPC 2.0
+
+---
+
+### Facade / 形态面
+
+**定义**: 按职责面向外暴露的组合件集合，是服务层的「面」。Airymax 固化四面：**ingress（入口）/ execute（执行）/ state（状态）/ governance（治理）**。形态面 = 声明（manifest）+ 生成（样板）+ 薄胶水（唯一私有头），**不承载业务策略**。
+
+**标准名称**: 形态面 (Facade)
+
+**旧称/禁止使用**: "aspect"、"面化"、"功能面"、"形态层"
+
+> **注**: 「形态面」（服务层，4 面）与「功能面」（机制层 `coreloopthree`，3 面）**不是同一概念**，清单不同构（3≠4），严禁互称或混用。
+
+**系统内代码**: 随所属服务进程前缀（如 `sched_d`）
+
+**参见**: Composite（组合件）、Atom（原子件）、Daemon（用户态服务进程）
 
 ---
 
@@ -414,6 +456,20 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 ---
 
+### Slot / 能力格
+
+**定义**: 能力的最小归类槽位，是「格」。Airymax 固化 **25 个能力格**（基础层 10 + 中间层 8 + 应用层 7）+ **3 个补充格**（韧性 / 流 / 校准）。格固定不变，是准入与分派的坐标系；**留格不建件**——格可空置，空置须有六个月判据。
+
+**标准名称**: 能力格 (Slot)
+
+**旧称/禁止使用**: "能力网格"、"能力槽"、"capability lattice"
+
+**系统内代码**: 随宿主模块
+
+**参见**: Atom（原子件）、Composite（组合件）、Facade（形态面）、Atoms（微核心系统层）
+
+---
+
 ### TaskFlow / 任务流引擎
 
 **定义**: 基于 Pregel BSP（Bulk Synchronous Parallel）图计算模型的任务流引擎，提供超步计算、检查点容错、工作流模式等功能，支撑复杂任务的有向无环图（DAG）编排。
@@ -471,9 +527,11 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 |----------|----------|---------|---------------|
 | 智能体 | Agent | `airy_sys_agent_*` | — |
 | 系统调用层 | AirymaxSyscall | `airy_sys_*` | Syscall Layer |
+| 原子件 | Atom | 随所属能力格 | 原子原语、原子组件、Atomic（名词用法） |
 | 微核心系统层 | Atoms | 随子模块（`airy_core_*` 等） | — |
 | 认知进化系统 | CognitiveEvolution | `cog_*` | — |
 | 统一基础库 | Commons | `airy_*` 公共件 | — |
+| 组合件 | Composite | 随装配结果 | 复合件、合成体、composition |
 | 契约 | Contract | — | — |
 | 微核心 | CoreKern | `airy_core_*` | 原子核心 |
 | 三层认知循环 | CoreLoopThree | `airy_loop_*` | 第三循环内核、三层循环运行时、三层一体架构 |
@@ -481,6 +539,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 | 用户态服务进程 | Daemon | `*_d` 进程 | 守护进程、后端服务层 |
 | 用户态服务层 | Daemons | 15 个 `*_d` 服务（见附录 A） | 运行时守护进程服务 |
 | 统一错误码体系 | ErrorCodeSystem | `AIRY_E*` | — |
+| 形态面 | Facade | 随所属服务进程 | aspect、面化、功能面、形态层 |
 | 反馈闭环 | Feedback Loop | — | — |
 | 遗忘机制 | Forgetting Engine | `airy_forgetting_*` | — |
 | 系统协议网关层 | Gateway | `gateway_d` | API 网关（不加限定词时）、协议网关 |
@@ -496,6 +555,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 | 安全内生设计 | Security by Design | — | — |
 | 服务隔离 | Service Isolation | — | — |
 | 技能 | Skill | `airy_sys_skill_*` | — |
+| 能力格 | Slot | 随宿主模块 | 能力网格、能力槽、capability lattice |
 | 任务流引擎 | TaskFlow | `airy_taskflow_*` | — |
 | 双思考系统 | GRAD 计划级批判循环 | `grad_*` / `tc3_*`（降级） | Thinkdual（历史简称，已弃用）、认知双思系统、双系统认知模型 |
 | 分时推理框架 | TimeSliceInfer | `ts_*` | 时间切片推理 |
