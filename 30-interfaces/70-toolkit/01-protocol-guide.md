@@ -1226,14 +1226,13 @@ free(diagnostics);
 gw_protocol_bridge_reset_stats(bridge);
 ```
 
-### 注册中心视图与扩展加载
+### 注册中心视图与扩展适配
 
 ```c
 char *protocols_json = NULL;
 gw_protocol_bridge_list_registry_protocols(bridge, &protocols_json);
 free(protocols_json);
 
-gw_protocol_bridge_load_extensions_from_config(bridge, config_json);
 gw_protocol_bridge_register_extension_adapter(bridge, GW_PROTO_CLAUDE, handler);
 ```
 
