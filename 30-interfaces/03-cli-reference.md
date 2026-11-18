@@ -76,12 +76,15 @@ CLI 是产品层（交互策略），agentrt 是机制层。同一套机制面�
 | `-p`, `--print` `[PROMPT]` | 服务器单轮模式：执行一条指令后退出。无 banner、无提示符；省略 `PROMPT` 时从 stdin 读取 |
 | `--json` | 结构化 JSON 输出（与 `-p` 组合使用） |
 | `--tui` | 全屏 TUI 渲染层（启动 `agentrt-tui` 子进程，退出码回传） |
+| `--events ndjson` | 事件流出口：stdout 只输出 NDJSON 帧，人类可读输出改道 stderr（可与 `-p` 同用） |
+| `--quiet` | 抑制非必要的人类可读提示，仅保留结果与错误 |
 | `--continue`, `--resume` | 恢复上次会话上下文（读 `mem_d` 最近记忆装配视图） |
 | `-h`, `--help` | 显示帮助 |
 
 ### 约束
 
 - `--tui` 与 `-p` **互斥**（全屏渲染层 vs 无界面单轮）；
+- `--events ndjson` 与 `--json`、`--tui` **互斥**：事件流本身就是结构化输出，无需再叠加；
 - `-p` 只接受一个 `PROMPT`，多余的位置参数报错；
 - 非选项参数**仅**可用于 `-p` 模式；
 - 选项与 `PROMPT` 顺序任意（`-p --json "prompt"`、`--json -p "prompt"`、`-p "prompt" --json` 均合法）；
@@ -107,7 +110,45 @@ airy_cli --continue
 
 # 全屏 TUI
 airy_cli --tui
+
+# 事件流出口（供 TUI / 自动化消费）
+airy_cli --events ndjson -p "检查最近的失败任务"
 ```
+
+### 事件流出口（`--events ndjson`）
+
+stdout 只承载 NDJSON 帧，一行一帧；人类可读输出（banner、提示符、进度）一律改道
+stderr，因此 `airy_cli --events ndjson -p "..." | jq` 不会被人读文本污染。
+
+帧信封固定为：
+
+```json
+{"schema":1,"seq":1,"ts":1763412345678,"type":"text_delta","payload":{...}}
+```
+
+- `payload` 原样承载服务端 run-stream 事件对象，CLI 不新造语义、只补帧头；
+- `seq` 跨轮单调，进程内从 1 起算，重连续传以它为锚点；
+- CLI 自有的控制帧只有四类：`snapshot`（任务态 + 最近 64 帧摘要）、`notice`
+  （输入帧被拒等本地提示）、`heartbeat`（15 s 空闲心跳）、`control_request`
+  （高风险管理动作待裁决）；
+- 每轮**恰好一个**终态帧 `run_end`；流异常中断时由 CLI 补齐 `error` + `run_end`
+  （`status=failed`），不允许无终态的悬挂流。
+
+**握手续传**：向 stdin 写入 `{"type":"hello","last_seq":N}`，CLI 先回一帧
+`snapshot`，再补发 `N < seq <= 当前` 的环形缓冲帧，不重复、不跳号。缓冲保留最近
+64 帧（单帧摘要上限 64 KiB），更早的帧不再可续，由 `snapshot` 承载当前状态。
+
+**反向控制**：高风险动作（`rm -rf`、`mkfs`、`dd if=`、`sudo`、`shutdown` 等）在提交前
+发 `control_request`，等待 stdin 的 `control_response`（`{"allow":true|false}`）；
+120 s 无响应或显式拒绝即按拒绝处理并回 `notice`，fail-closed。
+
+**输入帧**：stdin 支持 `input`（`kind=prompt|paste|key|confirm|cancel`）。stdin 为
+管道时持续接受 prompt 帧直到 EOF（多轮会话）；stdin 为终端时单回合结束即退出。
+坏 JSON 与未知 `type` 只回 `notice`，不断流。
+
+**背压与断线**：stdout 非阻塞；增量帧超过 800 ms 写预算即丢弃并计数（`dropped`
+写入后续帧头），终态帧给 30 s 预算；对端关闭（EPIPE）后停止取数并干净退出；
+单帧超 1 MiB 截断为 `truncated:true` 摘要并保留 `run_end` 的 `status`/`code`。
 
 ---
 
@@ -301,8 +342,10 @@ export AIRY_CLI_THEME="light"
 
 | 退出码 | 含义 |
 |:-------|:-----|
-| `0` | 正常退出（含用户主动 `/quit`） |
-| `1` | 启动参数错误、依赖不可用或运行期失败（错误信息已输出到 stdout / stderr） |
+| `0` | 正常退出（含用户主动 `/quit`；事件流模式下 `completed`/`paused`/`unverified`） |
+| `1` | 启动参数错误、依赖不可用或运行期失败（错误信息已输出到 stdout / stderr）；事件流模式下其余终态（含缺失 `status`） |
+| `2` | 用法错误（事件流模式下 `--events` 缺参、取值非 `ndjson`、与 `--json`/`--tui` 互斥冲突） |
+| `130` | 事件流模式下终态为 `cancelled`（与 Ctrl-C 语义一致） |
 
 `--tui` 模式下，TUI 子进程的退出码回传给 CLI 父进程，再由父进程作为自身退出码返回。
 
