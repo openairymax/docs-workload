@@ -4,7 +4,7 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 # Airymax 推理计量基线（T8 三档）
 
 > **文档定位**：推理链计量回归的档位定义与判据映射，供性能回归与容量评估共用\
-> **最后更新**：2026-10-28\
+> **最后更新**：2026-11-20\
 > **上级文档**：[AirymaxAgentRT 文档中心](README.md)
 
 ---
@@ -128,6 +128,23 @@ $AIRY_HOME/run/llm.sock   method=get_stats    params={}
 1. **没有记录就等于没有基线**。此时 `R5` 不适用，该机只能报原始值，不得申报"回归通过"；
 2. **机器指纹不符的基线不可用于 `R5`**。换了后端（`sycl` ↔ `cpu`）即视为换机器；
 3. **基线只升不降地保留历史**。退化发生后，新基线必须在记录内保留旧值与差值，不允许覆盖。
+
+### 5.1 首测基线：285H（2026-11-19，machine `089f7fe751a3e230`）
+
+由 `gate:lab` 脚本 `tools/scripts/lab/t8-meter-baseline.sh --runs 12` 产出：
+机器 Core Ultra 9 285H / 16 核，后端 `cpu`，模型 Qwen3-0.6B-Q8_0。
+n=12 < 100，按 §3 只报原始值；证据对随 tools 仓 `scripts/lab/evidence/` 入库。
+该记录即本机当前有效基线，同机同后端同模型的后续重跑适用 §3 `R5` 容差。
+
+| 档位 | 负载 | 延迟（原始值区间） | 内存（KB） | 结论 |
+|---|---|---|---|---|
+| **A 单流** | 单流 ×12 | decode 68.59~75.68 tps（mean 71.82）；prefill 850.0~986.8 ms | 1,936,504 | R1=1.0、R2 偏差 0.0、prefix 0.0471，evidence A |
+| **B 2 路** | 6 波 barrier，每波 2 路（`max_concurrent: 2`） | 波次聚合 tps 85.3~93.68；单路 decode 44.06~47.84 tps；prefill 2148.0~2409.0 ms | 2,249,156 | `meas_samples`=12 逐请求 +1（R4 过）、prefix 0.0417，evidence A |
+| **C 长 prompt** | 单流 ×12，输入约 2300 tok | prefill 15782.2~16465.5 ms；decode 28.03~34.11 tps | 5,379,420 | prefix 0.0037，分段可辨，evidence A |
+
+内存口径：`llama-server` 与 `llm_d` 常驻 RSS 合计，档末采样。
+B 档波次聚合 tps 为 `R6` 口径（≥ A 档即过，本测 85.3 ≥ 68.59）；
+`get_stats` 聚合口径另有 16.89 tps，其分母含并发排队墙钟，不作 `R6` 判据。
 
 `R5` 的容差（0.95 / 1.10）是回归噪声门限，不是性能目标；性能目标见 §1 引用的预算文件。
 
