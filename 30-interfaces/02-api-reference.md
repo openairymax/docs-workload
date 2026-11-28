@@ -2,7 +2,7 @@
 
 > **P4.3.6** — Airymax Gateway HTTP/WebSocket 端点 API 参考，涵盖 JSON-RPC 2.0 方法、REST API、协议适配器端点、错误码、速率限制与分页。
 >
-> 版本：Airymax v2.1.0 | Gateway 默认端口：`8080`
+> 版本：AirymaxRT 0.1.21 | Gateway 默认端口：`2027`（容器部署映射为 8080）
 
 ---
 
@@ -11,20 +11,20 @@
 - [1. Gateway 概述](#1-gateway-概述)
 - [2. 认证（Authentication）](#2-认证authentication)
 - [3. JSON-RPC 2.0 方法](#3-json-rpc-20-方法)
-  - [3.1 Task 管理（task.*）](#31-task-管理task)
-  - [3.2 Agent 管理（agent.*）](#32-agent-管理agent)
-  - [3.3 Memory 管理（memory.*）](#33-memory-管理memory)
-  - [3.4 Session 管理（session.*）](#34-session-管理session)
-  - [3.5 Skill 管理（skill.*）](#35-skill-管理skill)
-  - [3.6 Service 管理（service.*）](#36-service-管理service)
-  - [3.7 Config 管理（config.*）](#37-config-管理config)
-  - [3.8 系统方法（ping）](#38-系统方法ping)
+  - [3.1 能力清单的权威来源](#31-能力清单的权威来源)
+  - [3.2 统一请求与响应](#32-统一请求与响应)
+  - [3.3 task.submit — 统一任务入口](#33-tasksubmit--统一任务入口)
+  - [3.4 agent.* — 智能体](#34-agent--智能体)
+  - [3.5 tool.* — 工具](#35-tool--工具)
+  - [3.6 llm.* — 模型服务](#36-llm--模型服务)
+  - [3.7 记忆与可观测](#37-记忆与可观测)
+  - [3.8 健康检查](#38-健康检查)
 - [4. REST API 端点](#4-rest-api-端点)
 - [5. 协议特定端点](#5-协议特定端点)
   - [5.1 MCP（Model Context Protocol）](#51-mcpmodel-context-protocol)
   - [5.2 A2A（Agent-to-Agent）](#52-a2aagent-to-agent)
   - [5.3 OpenAI 兼容 API](#53-openai-兼容-api)
-  - [5.4 OpenJiuwen（二进制协议）](#54-openjiuwen二进制协议)
+  - [5.4 OpenJiuwen（规划中）](#54-openjiuwen规划中)
 - [6. 错误码参考](#6-错误码参考)
 - [7. 速率限制与分页](#7-速率限制与分页)
 - [8. WebSocket 支持](#8-websocket-支持)
@@ -33,7 +33,7 @@
 
 ## 1. Gateway 概述
 
-Airymax Gateway 是 Airymax 平台的统一接入层，负责将外部请求转换为内部系统调用。Gateway 基于 **JSON-RPC 2.0** 协议，默认监听端口 **8080**，同时支持 HTTP 和 WebSocket 两种传输方式。
+Airymax Gateway 是 Airymax 平台的统一接入层，负责将外部请求转换为内部系统调用。Gateway 基于 **JSON-RPC 2.0** 协议，默认监听端口 **2027**，同时支持 HTTP 和 WebSocket 两种传输方式。
 
 ### 架构定位
 
@@ -48,21 +48,21 @@ Gateway 只做协议转换，零业务逻辑，所有业务能力通过底层 sy
 | 特性 | 说明 |
 |:-----|:-----|
 | **协议** | JSON-RPC 2.0（Request/Response） |
-| **默认端口** | `8080`（HTTP），`8081`（WebSocket） |
+| **默认端口** | `2027`（HTTP），`2028`（WebSocket） |
 | **传输方式** | HTTP POST、WebSocket、Stdio |
 | **Content-Type** | `application/json` |
-| **认证方式** | API Key（Bearer Token / X-API-Key Header） |
+| **认证方式** | API Key（`Authorization: Bearer` 或 `?api_key=`） |
 | **速率限制** | 令牌桶算法，默认 100 req/s，突发 150 |
 | **超时时间** | 默认 30,000 ms |
 
 ### 启动 Gateway
 
 ```bash
-# 使用默认配置启动（HTTP: 8080, WS: 8081）
+# 使用默认配置启动（HTTP: 2027, WS: 2028）
 agentrt-gateway
 
 # 指定端口启动
-agentrt-gateway -h 0.0.0.0 -p 8080 -w 8081
+agentrt-gateway -h 0.0.0.0 -p 2027 -w 2028
 
 # 从配置文件启动
 agentrt-gateway -c /etc/agentrt/gateway.conf
@@ -77,19 +77,18 @@ Gateway 支持通过 API Key 进行请求认证。API Key 通过以下两种方�
 ### 方式一：Bearer Token（推荐）
 
 ```bash
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Authorization: Bearer sk-your-api-key-here" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"ping","id":1}'
+  -d '{"jsonrpc":"2.0","method":"info.health","id":1}'
 ```
 
-### 方式二：X-API-Key Header
+### 方式二：api_key 查询参数
 
 ```bash
-curl -X POST http://localhost:8080/ \
-  -H "X-API-Key: sk-your-api-key-here" \
+curl -X POST "http://localhost:2027/?api_key=sk-your-api-key-here" \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"ping","id":1}'
+  -d '{"jsonrpc":"2.0","method":"info.health","id":1}'
 ```
 
 ### 环境变量
@@ -97,7 +96,7 @@ curl -X POST http://localhost:8080/ \
 SDK 支持通过环境变量设置认证信息：
 
 ```bash
-export AIRY_ENDPOINT="http://localhost:8080"
+export AIRY_ENDPOINT="http://localhost:2027"
 export AIRY_API_KEY="sk-your-api-key-here"
 ```
 
@@ -116,1388 +115,257 @@ export AIRY_API_KEY="sk-your-api-key-here"
 }
 ```
 
-### 3.1 Task 管理（task.*）
+### 3.1 能力清单的权威来源
 
-#### 3.1.1 task.submit — 提交任务
+网关可调用的 JSON-RPC 方法由 `agentrt/gateway/.manifest` 声明，经
+`tools/codegen/gateway_gen.py` 生成能力表后编译进 `gateway_d`。**只有
+manifest 中的方法会被派发**，其余方法一律返回 `-32601 Method not found`。
+本书记录的方法与 manifest 保持一致；新增能力必须先改 manifest，再改代码。
 
-提交一个异步任务到系统执行。
+| 命名空间 | 方法 |
+|:---------|:-----|
+| `agent` | run, run_stream, cancel, run_cancel, spawn, terminate, invoke, list, count, turns, vocab, health_check, get_stats |
+| `task` | submit, submit_stream |
+| `llm` | complete, complete_stream, list_models, count_tokens, embeddings, probe, slots_get, slots_set, health_check, get_stats |
+| `tool` | list_tools, get_tool, execute, submit, poll, cancel, jobs, job, pending, approve, register, verify, list, health_check, get_stats |
+| `plugin` | load, unload, start, stop, execute, install, uninstall, list, get_metadata, get_state, health_check, get_stats |
+| `sched` | register_agent, unregister_agent, schedule_task, get_task, cancel, submit, query, plan, absorb, dag_submit, dag_status, dag_list, dag_cancel, checkpoint_save, roadmap_status, health_check, get_stats |
+| `think` | process, orchestrate, lang_process, lang_postprocess, lang_stats, review, health_check, get_stats |
+| `mem` | write, search, get, delete, count, recent, evolve, compress, kb_ingest, kb_search, kb_delete, kb_list, cache_put, cache_get, cache_del, cache_stats, ledger_append, ledger_window, ledger_budget, ledger_mark, ledger_history, ledger_stats, health_check, get_stats |
+| `market` | register_agent, search_agents, install_agent, uninstall_agent, register_skill, search_skills, uninstall_skill, publish, search, install, check_update, sync_registry, health_check, get_stats |
+| `monit` | record_metric, get_metrics, metrics, trigger_alert, get_alerts, alert_raise, alert_resolve, generate_report, heartbeat, health_check, get_stats |
+| `observe` | record_metric, query_metrics, get_metrics, health_check, get_stats |
+| `info` | system, history, health, hardware, health_check, get_stats |
+| `notify` | publish, subscribe, unsubscribe, list, health, shutdown, health_check, get_stats |
+| `channel` | ping, list, open, close, send, health, health_check, get_stats |
+| `a2a` | register_agent, unregister_agent, discover_agents, create_task, update_task, cancel_task, get_task, send_message, send, receive, count, health_check, get_stats |
+| `cupolas` | check_permission, sanitize, execute_command, add_rule, audit_flush, vault_*, net_*, entitlements_*, health_check, get_stats |
+| `policy` | load, activate, rollback, status |
+| `maths` | recognize, eval, stats, plot, solve, differentiate, integrate, limit, simplify, factor, expand, matrix, units, numerical, finance, number_theory, health_check, get_stats |
+| `hook` | register, unregister, trigger, list, status, stats, health, ping, health_check, get_stats |
+| `hall` | board, tasks, replay, stream |
 
-**请求格式：**
+所有命名空间另带 `health_check` / `get_stats` 两个通用方法；`shutdown` 为网关
+L2 方法。
+
+### 3.2 统一请求与响应
 
 ```json
 {
   "jsonrpc": "2.0",
-  "method": "task.submit",
-  "params": {
-    "input": "任务输入数据（JSON 字符串）",
-    "timeout_ms": 30000
-  },
+  "method": "<namespace>.<method>",
+  "params": { },
   "id": 1
 }
 ```
+
+成功时 `result` 由所属守护进程的契约决定；失败时返回标准错误对象：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "error": {"code": -32601, "message": "Method not found"},
+  "id": 1
+}
+```
+
+| 错误码 | 含义 |
+|:-------|:-----|
+| -32700 | Parse error：请求体不是合法 JSON |
+| -32600 | Invalid Request：缺少 `jsonrpc` / `method` |
+| -32601 | Method not found：方法不在 manifest 能力表中 |
+| -32602 | Invalid params：参数缺失或类型不符 |
+| -32603 | Internal error：守护进程执行失败 |
+
+### 3.3 task.submit — 统一任务入口
+
+`task.submit` 是 CLI / TUI / SDK 的唯一任务入口：客户端只提交目标，服务端
+裁决 chat/task、生成 `task_id`，并按需进入计划执行。流式版本为
+`task.submit_stream`，事件类型为 `task_state`。
+
+**请求参数：**
 
 | 参数 | 类型 | 必填 | 说明 |
 |:-----|:-----|:-----|:-----|
-| `input` | string | 是 | 任务输入数据，JSON 字符串格式 |
-| `timeout_ms` | number | 否 | 超时时间（毫秒），默认 30000 |
+| `goal` | string | 是* | 任务目标；也可用 `messages[0].content` 或 `prompt` 承载 |
+| `resume_token` | string | 否 | 断点续跑令牌，存在时可省略 `goal` |
+| `mode` | string | 否 | `auto` / `chat` / `task`；缺省与 `auto` 同义 |
+| `success_criteria` | string \| array | 否 | 可执行判据；显式声明 `task` 时必填 |
+| `messages` | array | 否 | 历史消息 |
+| `gccp_answers` | string \| object | 否 | 目标补全（GCCP）材料 |
+| `gccp_confirmed` | bool | 否 | 目标是否已确认；未确认不触达工具 |
+| `budget` | object | 否 | `{rounds, tokens, seconds}` |
+| `session_id` | string | 否 | 会话标识 |
+| `client` | string | 否 | `cli` / `tui` / `sdk`，用于审计 |
+| `model` | string | 否 | 覆盖默认模型 |
+| `allow_dangerous` | bool | 否 | 显式接受高危工具风险（审计留痕） |
 
-**响应格式：**
+\* `goal`、`messages[0].content`、`prompt`、`resume_token` 四者至少提供一项。
 
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "task_id": "agentrt-0000000000000001-00000001",
-    "status": 1,
-    "message": "Task accepted and queued"
-  },
-  "id": 1
-}
-```
+**响应（`result.status` 一级终态）：**
 
-| 字段 | 类型 | 说明 |
-|:-----|:-----|:-----|
-| `task_id` | string | 任务唯一标识符 |
-| `status` | number | 任务状态：1=排队中，2=已完成，3=失败，4=已取消 |
-| `message` | string | 状态描述 |
-
-**错误处理：**
-
-| 错误码 | 说明 |
+| status | 含义 |
 |:-------|:-----|
-| `-32602` | Invalid params：`input` 参数缺失或无效 |
-| `-32000` | System call failed：底层系统调用失败 |
+| `ok` | 已执行并产出结果 |
+| `needs_intent` | 目标未确认，返回 `gccp_missing` 待客户端补全 |
+| `needs_criteria` | 显式 task 缺可执行判据，返回示例待重提 |
 
 **curl 示例：**
 
 ```bash
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
   -d '{
     "jsonrpc": "2.0",
     "method": "task.submit",
     "params": {
-      "input": "{\"action\":\"analyze\",\"data\":\"sample\"}",
-      "timeout_ms": 30000
+      "goal": "统计当前仓库中未使用的头文件",
+      "mode": "task",
+      "success_criteria": ["输出文件清单", "每条附引用位置"],
+      "client": "cli"
     },
     "id": 1
   }'
 ```
 
----
+流式事件 `task_state` 的 `state` 取值：`submitted`、`planned`、`executing`、
+`completed`、`paused`、`failed`、`cancelled`、`unverified`。
 
-#### 3.1.2 task.status — 查询任务状态
+### 3.4 agent.* — 智能体
 
-查询指定任务的当前状态。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "task.status",
-  "params": {
-    "task_id": "agentrt-0000000000000001-00000001"
-  },
-  "id": 2
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `task_id` | string | 是 | 任务唯一标识符 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "status": 1
-  },
-  "id": 2
-}
-```
-
-| 字段 | 类型 | 说明 |
-|:-----|:-----|:-----|
-| `status` | number | 任务状态：1=排队中，2=已完成，3=失败，4=已取消；-1=不存在 |
-
-**错误处理：**
-
-| 错误码 | 说明 |
-|:-------|:-----|
-| `-32602` | Invalid params：`task_id` 参数缺失或无效 |
-| `-32000` | System call failed：任务不存在 |
-
-**curl 示例：**
+| 方法 | 说明 |
+|:-----|:-----|
+| `agent.run` | 同步运行一次提示词，参数同 `task.submit` 的 `prompt` / `model` / `messages` / `rounds` / `resume_token` / `session_id` / `agent` / `agent_file` |
+| `agent.run_stream` | 同上，事件流式返回 |
+| `agent.cancel` | 取消运行中的请求 |
+| `agent.spawn` / `agent.terminate` | 拉起 / 终止智能体实例 |
+| `agent.list` / `agent.count` | 列出 / 计数已注册智能体 |
+| `agent.turns` / `agent.vocab` | 查询轮次与词表 |
 
 ```bash
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "task.status",
-    "params": {"task_id": "agentrt-0000000000000001-00000001"},
-    "id": 2
-  }'
+  -d '{"jsonrpc":"2.0","method":"agent.list","params":{},"id":2}'
 ```
 
----
-
-#### 3.1.3 task.result — 获取任务结果
-
-等待并获取任务的执行结果。此方法会阻塞直到任务完成或超时。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "task.result",
-  "params": {
-    "task_id": "agentrt-0000000000000001-00000001",
-    "timeout_ms": 30000
-  },
-  "id": 3
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `task_id` | string | 是 | 任务唯一标识符 |
-| `timeout_ms` | number | 否 | 等待超时时间（毫秒），默认 30000 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "task_id": "agentrt-0000000000000001-00000001",
-    "status": 2,
-    "result": "{\"output\":\"processed\",\"exit_code\":0}"
-  },
-  "id": 3
-}
-```
-
-| 字段 | 类型 | 说明 |
-|:-----|:-----|:-----|
-| `task_id` | string | 任务标识符 |
-| `status` | number | 任务状态（2=已完成） |
-| `result` | string | 任务执行结果（JSON 字符串） |
-
-**curl 示例：**
+### 3.5 tool.* — 工具
 
 ```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "task.result",
-    "params": {
-      "task_id": "agentrt-0000000000000001-00000001",
-      "timeout_ms": 30000
-    },
-    "id": 3
-  }'
+# 列出工具
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"tool.list_tools","params":{},"id":3}'
+
+# 执行工具
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"tool.execute",
+       "params":{"tool_id":"<id>","params":{},"agent_id":"<agent>"},"id":4}'
 ```
 
----
+`tool.execute` 要求 `tool_id` 与 `params`（对象）同时存在；`agent_id`、
+`allow_dangerous` 可选。长任务改用 `tool.submit` + `tool.poll` + `tool.job(s)`。
 
-#### 3.1.4 task.cancel — 取消任务
-
-取消一个正在执行或排队中的任务。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "task.cancel",
-  "params": {
-    "task_id": "agentrt-0000000000000001-00000001"
-  },
-  "id": 4
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "cancelled": true
-  },
-  "id": 4
-}
-```
-
-**curl 示例：**
+### 3.6 llm.* — 模型服务
 
 ```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "task.cancel",
-    "params": {"task_id": "agentrt-0000000000000001-00000001"},
-    "id": 4
-  }'
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"llm.list_models","params":{},"id":5}'
 ```
 
----
+`llm.complete` / `llm.complete_stream` 承担补全，`llm.embeddings` 承担向量化，
+`llm.slots_get` / `llm.slots_set` 读写并发槽位，`llm.get_stats` 暴露调用与
+熔断读数（`airy_cli breakers` 读取同一数据源）。
 
-#### 3.1.5 task.list — 列出所有任务
-
-列出系统中所有已提交的任务。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "task.list",
-  "params": {
-    "limit": 20,
-    "offset": 0
-  },
-  "id": 5
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `limit` | number | 否 | 返回数量上限，默认 20 |
-| `offset` | number | 否 | 分页偏移量，默认 0 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "tasks": [
-      {
-        "task_id": "agentrt-0000000000000001-00000001",
-        "status": 2,
-        "created_at": 1718700000
-      }
-    ],
-    "total": 1
-  },
-  "id": 5
-}
-```
-
-**curl 示例：**
+### 3.7 记忆与可观测
 
 ```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "task.list",
-    "params": {"limit": 20, "offset": 0},
-    "id": 5
-  }'
+# 记忆检索
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"mem.search","params":{"query":"构建失败"},"id":6}'
+
+# 系统信息
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"info.system","params":{},"id":7}'
+
+# 指标
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"monit.metrics","params":{},"id":8}'
 ```
 
----
+`mem.*` 覆盖写入/检索/删除/计数、知识库（`kb_*`）、缓存（`cache_*`）与账本
+（`ledger_*`）；运行态指标优先经 `observe.*` / `monit.*` 查询，Prometheus
+抓取走 `monit_d` 的 `/metrics`。
 
-### 3.2 Agent 管理（agent.*）
+### 3.8 健康检查
 
-#### 3.2.1 agent.list — 列出所有 Agent
-
-列出系统中所有已注册的 Agent。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.list",
-  "params": {},
-  "id": 1
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "agent_ids": [
-      "agentrt-0000000000000001-00000003",
-      "agentrt-0000000000000001-00000004"
-    ],
-    "total": 2
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
+网关存活与依赖状态通过 HTTP 端点读取，不占用 JSON-RPC 方法名：
 
 ```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"agent.list","params":{},"id":1}'
+curl -s http://localhost:2027/health
+curl -s http://localhost:2027/metrics | head -20
 ```
 
----
-
-#### 3.2.2 agent.register — 注册 Agent
-
-注册一个新的 Agent 实例到系统中。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.register",
-  "params": {
-    "agent_spec": "{\"name\":\"my-agent\",\"type\":\"llm\",\"model\":\"gpt-4\"}"
-  },
-  "id": 2
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `agent_spec` | string | 是 | Agent 规格描述（JSON 字符串），包含 name、type、model 等配置 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "agent_id": "agentrt-0000000000000001-00000005"
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.register",
-    "params": {
-      "agent_spec": "{\"name\":\"my-agent\",\"type\":\"llm\",\"model\":\"gpt-4\"}"
-    },
-    "id": 2
-  }'
-```
-
----
-
-#### 3.2.3 agent.info — 查询 Agent 信息
-
-查询指定 Agent 的详细信息或调用 Agent 执行操作。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.info",
-  "params": {
-    "agent_id": "agentrt-0000000000000001-00000005",
-    "input": "可选的输入数据"
-  },
-  "id": 3
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `agent_id` | string | 是 | Agent 唯一标识符 |
-| `input` | string | 否 | 传递给 Agent 的输入数据 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "agent_id": "agentrt-0000000000000001-00000005",
-    "output": "invocation processed",
-    "processing_time_ms": 5.2
-  },
-  "id": 3
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.info",
-    "params": {
-      "agent_id": "agentrt-0000000000000001-00000005",
-      "input": "Hello, agent!"
-    },
-    "id": 3
-  }'
-```
-
----
-
-#### 3.2.4 agent.start — 启动 Agent
-
-启动一个已注册的 Agent 实例。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.start",
-  "params": {
-    "agent_id": "agentrt-0000000000000001-00000005"
-  },
-  "id": 4
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "agent_id": "agentrt-0000000000000001-00000005",
-    "status": "started"
-  },
-  "id": 4
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.start",
-    "params": {"agent_id": "agentrt-0000000000000001-00000005"},
-    "id": 4
-  }'
-```
-
----
-
-#### 3.2.5 agent.stop — 停止 Agent
-
-停止一个正在运行的 Agent 实例。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.stop",
-  "params": {
-    "agent_id": "agentrt-0000000000000001-00000005"
-  },
-  "id": 5
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "terminated": true
-  },
-  "id": 5
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.stop",
-    "params": {"agent_id": "agentrt-0000000000000001-00000005"},
-    "id": 5
-  }'
-```
-
----
-
-### 3.3 Memory 管理（memory.*）
-
-#### 3.3.1 memory.write — 写入记忆
-
-将数据写入持久化记忆存储。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "memory.write",
-  "params": {
-    "data": "要存储的记忆数据",
-    "metadata": "{\"tags\":[\"important\"],\"category\":\"notes\"}"
-  },
-  "id": 1
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `data` | string | 是 | 要存储的数据内容 |
-| `metadata` | string | 否 | 元数据（JSON 字符串），用于索引和检索 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "record_id": "agentrt-0000000000000001-0000000a"
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "memory.write",
-    "params": {
-      "data": "今天的会议纪要：讨论了Airymax的架构设计",
-      "metadata": "{\"tags\":[\"meeting\",\"architecture\"],\"category\":\"work\"}"
-    },
-    "id": 1
-  }'
-```
-
----
-
-#### 3.3.2 memory.search — 搜索记忆
-
-根据查询条件搜索记忆记录。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "memory.search",
-  "params": {
-    "query": "架构设计",
-    "limit": 10
-  },
-  "id": 2
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `query` | string | 是 | 搜索关键词（在 metadata 中匹配） |
-| `limit` | number | 否 | 返回结果数量上限，默认 10 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "results": [
-      {
-        "record_id": "agentrt-0000000000000001-0000000a",
-        "score": 1.0
-      }
-    ],
-    "total": 1
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "memory.search",
-    "params": {"query": "架构设计", "limit": 10},
-    "id": 2
-  }'
-```
-
----
-
-#### 3.3.3 memory.query — 查询记忆详情
-
-根据 record_id 获取记忆记录的完整内容。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "memory.query",
-  "params": {
-    "record_id": "agentrt-0000000000000001-0000000a"
-  },
-  "id": 3
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `record_id` | string | 是 | 记忆记录唯一标识符 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "data": "今天的会议纪要：讨论了Airymax的架构设计",
-    "length": 60
-  },
-  "id": 3
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "memory.query",
-    "params": {"record_id": "agentrt-0000000000000001-0000000a"},
-    "id": 3
-  }'
-```
-
----
-
-### 3.4 Session 管理（session.*）
-
-#### 3.4.1 session.create — 创建会话
-
-创建一个新的会话上下文。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "session.create",
-  "params": {
-    "metadata": "{\"user\":\"admin\",\"purpose\":\"debugging\"}"
-  },
-  "id": 1
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `metadata` | string | 否 | 会话元数据（JSON 字符串） |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "session_id": "agentrt-0000000000000001-0000000b"
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "session.create",
-    "params": {"metadata": "{\"user\":\"admin\"}"},
-    "id": 1
-  }'
-```
-
----
-
-#### 3.4.2 session.get — 获取会话信息
-
-获取指定会话的详细信息。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "session.get",
-  "params": {
-    "session_id": "agentrt-0000000000000001-0000000b"
-  },
-  "id": 2
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "session_id": "agentrt-0000000000000001-0000000b",
-    "metadata": "{\"user\":\"admin\"}",
-    "age_seconds": 120.5
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "session.get",
-    "params": {"session_id": "agentrt-0000000000000001-0000000b"},
-    "id": 2
-  }'
-```
-
----
-
-#### 3.4.3 session.delete — 删除会话
-
-关闭并删除一个会话。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "session.delete",
-  "params": {
-    "session_id": "agentrt-0000000000000001-0000000b"
-  },
-  "id": 3
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "closed": true
-  },
-  "id": 3
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "session.delete",
-    "params": {"session_id": "agentrt-0000000000000001-0000000b"},
-    "id": 3
-  }'
-```
-
----
-
-### 3.5 Skill 管理（skill.*）
-
-#### 3.5.1 skill.load — 加载技能
-
-加载一个技能模块到系统中。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "skill.load",
-  "params": {
-    "skill_name": "code_review",
-    "skill_path": "/opt/agentrt/skills/code_review.so",
-    "config": "{\"language\":\"python\",\"severity\":\"strict\"}"
-  },
-  "id": 1
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `skill_name` | string | 是 | 技能名称标识符 |
-| `skill_path` | string | 是 | 技能模块文件路径 |
-| `config` | string | 否 | 技能配置（JSON 字符串） |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "skill_name": "code_review",
-    "status": "loaded",
-    "version": "1.0.0"
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "skill.load",
-    "params": {
-      "skill_name": "code_review",
-      "skill_path": "/opt/agentrt/skills/code_review.so"
-    },
-    "id": 1
-  }'
-```
-
----
-
-#### 3.5.2 skill.unload — 卸载技能
-
-从系统中卸载一个已加载的技能模块。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "skill.unload",
-  "params": {
-    "skill_name": "code_review"
-  },
-  "id": 2
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "skill_name": "code_review",
-    "status": "unloaded"
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "skill.unload",
-    "params": {"skill_name": "code_review"},
-    "id": 2
-  }'
-```
-
----
-
-#### 3.5.3 skill.list — 列出所有技能
-
-列出系统中所有已加载的技能模块。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "skill.list",
-  "params": {},
-  "id": 3
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "skills": [
-      {
-        "name": "code_review",
-        "version": "1.0.0",
-        "status": "loaded"
-      },
-      {
-        "name": "prompt_optimizer",
-        "version": "2.1.0",
-        "status": "loaded"
-      }
-    ],
-    "total": 2
-  },
-  "id": 3
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"skill.list","params":{},"id":3}'
-```
-
----
-
-### 3.6 Service 管理（service.*）
-
-#### 3.6.1 service.list — 列出所有服务
-
-列出系统中所有已注册的微服务。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "service.list",
-  "params": {},
-  "id": 1
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "services": [
-      {
-        "name": "gateway_d",
-        "version": "0.1.0",
-        "state": "running",
-        "capabilities": ["async", "streaming"]
-      }
-    ],
-    "total": 1
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"service.list","params":{},"id":1}'
-```
-
----
-
-#### 3.6.2 service.status — 查询服务状态
-
-查询指定服务的运行状态和统计信息。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "service.status",
-  "params": {
-    "service_name": "gateway_d"
-  },
-  "id": 2
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "service_name": "gateway_d",
-    "state": "running",
-    "uptime_seconds": 3600.0,
-    "request_count": 15000,
-    "error_count": 3,
-    "current_concurrent": 12
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "service.status",
-    "params": {"service_name": "gateway_d"},
-    "id": 2
-  }'
-```
-
----
-
-### 3.7 Config 管理（config.*）
-
-#### 3.7.1 config.get — 获取配置项
-
-获取指定的配置项值。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "config.get",
-  "params": {
-    "key": "gateway.http.port"
-  },
-  "id": 1
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `key` | string | 是 | 配置项键名（点号分隔层级） |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "key": "gateway.http.port",
-    "value": 8080
-  },
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "config.get",
-    "params": {"key": "gateway.http.port"},
-    "id": 1
-  }'
-```
-
----
-
-#### 3.7.2 config.set — 设置配置项
-
-动态设置配置项值（运行时生效，不持久化）。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "config.set",
-  "params": {
-    "key": "gateway.http.timeout_ms",
-    "value": 60000
-  },
-  "id": 2
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `key` | string | 是 | 配置项键名 |
-| `value` | any | 是 | 配置项新值 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "key": "gateway.http.timeout_ms",
-    "value": 60000,
-    "updated": true
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "config.set",
-    "params": {"key": "gateway.http.timeout_ms", "value": 60000},
-    "id": 2
-  }'
-```
-
----
-
-#### 3.7.3 config.list — 列出所有配置
-
-列出当前所有可用的配置项。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "config.list",
-  "params": {
-    "prefix": "gateway.http"
-  },
-  "id": 3
-}
-```
-
-| 参数 | 类型 | 必填 | 说明 |
-|:-----|:-----|:-----|:-----|
-| `prefix` | string | 否 | 配置项前缀过滤，不传则返回全部 |
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "config": {
-      "gateway.http.host": "0.0.0.0",
-      "gateway.http.port": 8080,
-      "gateway.http.enabled": true,
-      "gateway.http.max_request_size": 1048576,
-      "gateway.http.timeout_ms": 30000
-    }
-  },
-  "id": 3
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "config.list",
-    "params": {"prefix": "gateway.http"},
-    "id": 3
-  }'
-```
-
----
-
-### 3.8 系统方法（ping）
-
-#### ping — 健康检查
-
-检测 Gateway 是否存活。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "ping",
-  "params": {},
-  "id": 1
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {},
-  "id": 1
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/ \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"ping","id":1}'
-```
+需要逐命名空间探活时，调用对应命名空间的 `health_check`
+（如 `llm.health_check`、`monit.health_check`）；`info.health` 汇总运行态。
 
 ---
 
 ## 4. REST API 端点
 
-除了 JSON-RPC 2.0 接口，Gateway 还提供以下 RESTful 端点：
+Gateway 的 HTTP 路由表是唯一的端点清单。带 JSON 体的 `POST` 请求（流式端点
+除外）统一进入 JSON-RPC 聚合入口，再按路径与报文识别协议；其余路径按表匹配，
+未登记路径返回 404。
 
-### 4.1 GET /health — 健康检查
+| 方法 | 路径 | 说明 | 鉴权 |
+|:-----|:-----|:-----|:-----|
+| `POST` | `/` | JSON-RPC 2.0 入口（`/v1/*` 按路径分发给 OpenAI 适配器） | 是 |
+| `GET` | `/v1/models` | OpenAI 兼容模型列表 | 是 |
+| `POST` | `/api/v1/agent/run/stream` | `agent.run_stream` 的 SSE 翻译端点 | 是 |
+| `GET` | `/api/v1/hall/watch` | `hall` 事件推送（SSE） | 是 |
+| `GET` | `/health` | 存活探针 | 否 |
+| `GET` | `/metrics` | 运行态指标（telemetry 导出） | 是 |
+| `OPTIONS` | `*` | CORS 预检 | 否 |
 
-返回 Gateway 的整体健康状态。
-
-**响应格式：**
-
-```json
-{
-  "status": "ok",
-  "version": "0.1.0",
-  "uptime_seconds": 3600.5,
-  "services": {
-    "gateway": "healthy",
-    "mcp_server": "healthy",
-    "a2a_handler": "healthy",
-    "openai_compat": "healthy"
-  }
-}
-```
-
-**curl 示例：**
-
-```bash
-curl http://localhost:8080/health
-```
-
----
-
-### 4.2 GET /api/v1/protocols/adapters — 列出协议适配器
-
-返回当前已注册的所有协议适配器信息。
-
-**响应格式：**
+### 4.1 GET /health — 存活探针
 
 ```json
 {
-  "adapters": [
-    {
-      "name": "JSON-RPC",
-      "protocol": "jsonrpc",
-      "version": "2.0",
-      "status": "active",
-      "endpoint": "/"
-    },
-    {
-      "name": "MCP",
-      "protocol": "mcp",
-      "version": "2024-11-05",
-      "status": "active",
-      "endpoint": "/mcp"
-    },
-    {
-      "name": "A2A",
-      "protocol": "a2a",
-      "version": "0.3.0",
-      "status": "active",
-      "endpoint": "/a2a"
-    },
-    {
-      "name": "OpenAI Compatible",
-      "protocol": "openai",
-      "version": "1.0",
-      "status": "active",
-      "endpoint": "/v1/chat/completions"
-    },
-    {
-      "name": "OpenJiuwen",
-      "protocol": "openjiuwen",
-      "version": "1.0",
-      "status": "active",
-      "endpoint": "/ojiuwen"
-    }
-  ]
+  "status": "healthy",
+  "service": "gateway",
+  "version": "0.1.21",
+  "build": "<build-id>",
+  "epoch": 1718700000
 }
 ```
 
-**curl 示例：**
+```bash
+curl http://localhost:2027/health
+```
+
+### 4.2 GET /metrics — 运行态指标
+
+返回 `airy_sys_telemetry_metrics()` 导出的 JSON 指标；导出失败时返回
+`{"error":"failed to get metrics"}`，HTTP 状态仍为 200。
 
 ```bash
-curl http://localhost:8080/health
+curl -H "Authorization: Bearer $AIRY_API_KEY" http://localhost:2027/metrics
 ```
 
----
+### 4.3 POST /api/v1/agent/run/stream — SSE 事件流
 
-### 4.3 GET /api/v1/protocols/stats — 协议统计信息
-
-返回各协议的请求统计信息。
-
-**响应格式：**
-
-```json
-{
-  "total_requests": 50000,
-  "mcp_requests": 12000,
-  "a2a_requests": 8000,
-  "openai_requests": 25000,
-  "jsonrpc_requests": 5000,
-  "unknown_requests": 0,
-  "route_errors": 12
-}
-```
-
-**curl 示例：**
+请求体为 `agent.run_stream` 参数（`prompt` / `messages` / `model` 等），响应以
+`text/event-stream` 逐帧推送运行事件。
 
 ```bash
-curl http://localhost:8080/metrics
+curl -N -X POST http://localhost:2027/api/v1/agent/run/stream \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"列出当前工作目录","model":"<model>"}'
 ```
+
+### 4.4 GET /api/v1/hall/watch — 看板事件流
+
+订阅 `hall` 看板事件，响应为 `text/event-stream`；`hall.board` / `hall.tasks` /
+`hall.replay` 提供同一数据的快照与回放视图。
+
 
 ---
 
@@ -1507,15 +375,24 @@ Gateway 通过智能协议检测自动将请求路由到对应的协议处理器
 
 ### 5.1 MCP（Model Context Protocol）
 
-**端点：** `POST /mcp`
+Gateway 内置 MCP Server（`gateway_mcp_server.c`），遵循 MCP
+`2024-11-05` 版协商。MCP 请求与 JSON-RPC 共用 `POST /` 入口，按 `method`
+前缀识别后转交 MCP 处理器。
 
-MCP（Model Context Protocol）是用于 AI 模型与工具/资源交互的标准协议。Airymax Gateway 实现了 MCP 服务端，支持以下 JSON-RPC 方法：
+**已实现的方法（与代码一一对应）：**
 
-#### 5.1.1 initialize — 初始化连接
+| 方法 | 说明 |
+|:-----|:-----|
+| `initialize` | 协商协议版本并返回 `capabilities` / `serverInfo` |
+| `tools/list` | 返回工具名、描述与 `inputSchema` |
+| `tools/call` | 调用工具，结果封装为 `content` 文本数组 |
+| `resources/list` | 返回已注册资源（当前版本未注册内置资源，结果为空数组） |
+| `resources/read` | 按 `uri` 读取资源；未注册时返回 `-32602` |
+| `ping` | 存活探测 |
 
-初始化 MCP 客户端与服务端的连接，协商协议版本和能力。
+`prompts/list` 等其余 MCP 方法尚未实现，返回 `-32601`。
 
-**请求格式：**
+#### 5.1.1 initialize
 
 ```json
 {
@@ -1524,16 +401,11 @@ MCP（Model Context Protocol）是用于 AI 模型与工具/资源交互的标�
   "params": {
     "protocolVersion": "2024-11-05",
     "capabilities": {},
-    "clientInfo": {
-      "name": "my-mcp-client",
-      "version": "1.0.0"
-    }
+    "clientInfo": {"name": "my-client", "version": "1.0.0"}
   },
   "id": 1
 }
 ```
-
-**响应格式：**
 
 ```json
 {
@@ -1544,39 +416,16 @@ MCP（Model Context Protocol）是用于 AI 模型与工具/资源交互的标�
       "tools": {"listChanged": true},
       "resources": {"subscribe": true, "listChanged": true}
     },
-    "serverInfo": {
-      "name": "agentrt-gateway",
-      "version": "1.0.0"
-    }
+    "serverInfo": {"name": "airymax-gateway", "version": "0.1.21"}
   },
   "id": 1
 }
 ```
 
-**curl 示例：**
+#### 5.1.2 tools/list
 
-```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "initialize",
-    "params": {
-      "protocolVersion": "2024-11-05",
-      "capabilities": {},
-      "clientInfo": {"name": "my-client", "version": "1.0.0"}
-    },
-    "id": 1
-  }'
-```
-
----
-
-#### 5.1.2 tools/list — 列出工具
-
-获取所有已注册的 MCP 工具列表。
-
-**请求格式：**
+工具目录并非硬编码，而是在启动时由 `tool.list_tools` 从 `tool_d` 拉取后注册；
+`tool_d` 不可达时目录为空。
 
 ```json
 {
@@ -1587,559 +436,99 @@ curl -X POST http://localhost:8080/mcp \
 }
 ```
 
-**响应格式：**
-
 ```json
 {
-  "tools": [
-    {
-      "name": "web_search",
-      "description": "Search the web for information"
-    },
-    {
-      "name": "code_executor",
-      "description": "Execute code in a sandboxed environment"
-    }
-  ]
+  "jsonrpc": "2.0",
+  "result": {
+    "tools": [
+      {
+        "name": "fs_read",
+        "description": "Read a file's content from the local filesystem",
+        "inputSchema": {
+          "type": "object",
+          "properties": {"path": {"type": "string"}},
+          "required": ["path"]
+        }
+      }
+    ]
+  },
+  "id": 2
 }
 ```
 
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":2}'
-```
-
----
-
-#### 5.1.3 tools/call — 调用工具
-
-调用指定的 MCP 工具执行操作。
-
-**请求格式：**
+#### 5.1.3 tools/call
 
 ```json
 {
   "jsonrpc": "2.0",
   "method": "tools/call",
   "params": {
-    "name": "web_search",
-    "arguments": {
-      "query": "Airymax architecture",
-      "max_results": 5
-    }
+    "name": "fs_read",
+    "arguments": {"path": "/tmp/demo.txt"}
   },
   "id": 3
 }
 ```
-
-**响应格式：**
 
 ```json
 {
   "jsonrpc": "2.0",
   "result": {
-    "content": [
-      {
-        "type": "text",
-        "text": "搜索结果：Airymax 是一个..."
-      }
-    ]
+    "content": [{"type": "text", "text": "文件内容"}]
   },
   "id": 3
 }
 ```
 
-**错误处理：**
+工具不存在返回 `-32601 Tool not found`，执行失败返回 `-32603`。
 
-| 错误码 | 说明 |
-|:-------|:-----|
-| `-32601` | Tool not found：工具未注册 |
-| `-32603` | Tool execution failed：工具执行失败 |
-
-**curl 示例：**
+#### 5.1.4 resources/list 与 resources/read
 
 ```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "tools/call",
-    "params": {
-      "name": "web_search",
-      "arguments": {"query": "Airymax", "max_results": 5}
-    },
-    "id": 3
-  }'
-```
-
----
-
-#### 5.1.4 resources/list — 列出资源
-
-获取所有已注册的 MCP 资源列表。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "resources/list",
-  "params": {},
-  "id": 4
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "resources": [
-    {
-      "uri": "file:///docs/10-architecture/01-system-architecture.md",
-      "name": "Architecture Document",
-      "description": "Airymax 架构设计文档",
-      "mimeType": "text/markdown"
-    }
-  ]
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
+# 列出资源
+curl -X POST http://localhost:2027/ \
   -d '{"jsonrpc":"2.0","method":"resources/list","params":{},"id":4}'
+
+# 读取资源
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"resources/read","params":{"uri":"agentrt://agents"},"id":5}'
 ```
 
----
-
-#### 5.1.5 resources/read — 读取资源
-
-读取指定 URI 的资源内容。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "resources/read",
-  "params": {
-    "uri": "file:///docs/10-architecture/01-system-architecture.md"
-  },
-  "id": 5
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "contents": [
-      {
-        "uri": "file:///docs/10-architecture/01-system-architecture.md",
-        "mimeType": "text/markdown",
-        "text": "# Airymax Architecture\n\n..."
-      }
-    ]
-  },
-  "id": 5
-}
-```
-
-**curl 示例：**
+#### 5.1.5 ping
 
 ```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "resources/read",
-    "params": {"uri": "file:///docs/10-architecture/01-system-architecture.md"},
-    "id": 5
-  }'
+curl -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"ping","id":6}'
 ```
-
----
-
-#### 5.1.6 prompts/list — 列出提示模板
-
-获取所有已注册的提示模板列表。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "prompts/list",
-  "params": {},
-  "id": 6
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "prompts": [
-    {
-      "name": "code_review",
-      "description": "代码审查提示模板",
-      "arguments": [
-        {
-          "name": "language",
-          "description": "编程语言",
-          "required": true
-        }
-      ]
-    }
-  ]
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"prompts/list","params":{},"id":6}'
-```
-
----
-
-#### 5.1.7 prompts/get — 获取提示模板
-
-获取指定提示模板的具体内容。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "prompts/get",
-  "params": {
-    "name": "code_review",
-    "arguments": {
-      "language": "python"
-    }
-  },
-  "id": 7
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "description": "代码审查提示模板",
-    "messages": [
-      {
-        "role": "user",
-        "content": {
-          "type": "text",
-          "text": "请审查以下 Python 代码..."
-        }
-      }
-    ]
-  },
-  "id": 7
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "prompts/get",
-    "params": {
-      "name": "code_review",
-      "arguments": {"language": "python"}
-    },
-    "id": 7
-  }'
-```
-
----
 
 ### 5.2 A2A（Agent-to-Agent）
 
-**端点：** `POST /a2a`
+A2A 语义由 `a2a` 命名空间承载，方法名遵循 manifest：
 
-A2A（Agent-to-Agent）协议用于 Agent 之间的通信与协作。Airymax Gateway 实现了 A2A 服务端，支持以下方法：
-
-#### 5.2.1 agent.discover — 发现 Agent
-
-获取 Agent 的能力卡片（Agent Card），包含 Agent 的基本信息和能力声明。
-
-**端点：** `GET /a2a/agent-card`
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.discover",
-  "params": {
-    "agent_url": "http://localhost:8080/a2a"
-  },
-  "id": 1
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "name": "agentrt-a2a",
-  "version": "0.3.0",
-  "url": "http://localhost:8080/a2a",
-  "capabilities": {
-    "taskExecution": true,
-    "streaming": true,
-    "pushNotifications": true,
-    "negotiation": true,
-    "multiTurn": true,
-    "stateTransition": true
-  },
-  "protocolVersion": "0.3.0"
-}
-```
-
-**curl 示例：**
+| A2A 动作 | 网关方法 |
+|:---------|:---------|
+| 注册 / 注销智能体 | `a2a.register_agent` / `a2a.unregister_agent` |
+| 发现智能体 | `a2a.discover_agents` |
+| 创建 / 更新 / 取消任务 | `a2a.create_task` / `a2a.update_task` / `a2a.cancel_task` |
+| 查询任务 | `a2a.get_task` |
+| 发送消息 / 计数 | `a2a.send_message` / `a2a.count` |
+| 底层收发 | `a2a.send` / `a2a.receive` |
 
 ```bash
-# 直接获取 Agent Card
-curl http://localhost:8080/a2a/agent-card
-
-# 通过 JSON-RPC 方式
-curl -X POST http://localhost:8080/a2a \
+# 发现可用智能体
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.discover",
-    "params": {"agent_url": "http://localhost:8080/a2a"},
-    "id": 1
-  }'
-```
+  -d '{"jsonrpc":"2.0","method":"a2a.discover_agents","params":{},"id":1}'
 
----
-
-#### 5.2.2 agent.register — 注册 Agent
-
-在 A2A 网络中注册一个 Agent。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "agent.register",
-  "params": {
-    "agent_name": "my-agent",
-    "agent_version": "1.0.0",
-    "agent_url": "http://my-agent:8080/a2a",
-    "capabilities": 63
-  },
-  "id": 2
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "agent_id": "agentrt-0000000000000001-00000010",
-    "status": "registered"
-  },
-  "id": 2
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/a2a \
+# 创建协作任务
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "agent.register",
-    "params": {
-      "agent_name": "my-agent",
-      "agent_version": "1.0.0",
-      "agent_url": "http://my-agent:8080/a2a",
-      "capabilities": 63
-    },
-    "id": 2
-  }'
+  -d '{"jsonrpc":"2.0","method":"a2a.create_task",
+       "params":{"agent_id":"<target>","input":{}},"id":2}'
 ```
 
----
-
-#### 5.2.3 task.delegate — 委托任务
-
-将一个任务委托给 A2A Agent 执行。
-
-**端点：** `POST /a2a/task`
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "task.delegate",
-  "params": {
-    "type": "code_review",
-    "id": "task-001",
-    "input": "{\"file\":\"main.c\",\"language\":\"c\"}"
-  },
-  "id": 3
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "result": {
-    "status": "completed",
-    "output": "{\"issues\":[],\"score\":95}"
-  }
-}
-```
-
-**错误处理：**
-
-| 错误码 | 说明 |
-|:-------|:-----|
-| `-32601` | Unknown task type：任务类型未注册 |
-| `-32700` | Parse error：请求体格式错误 |
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/a2a/task \
-  -H "Content-Type: application/json" \
-  -d '{
-    "type": "code_review",
-    "id": "task-001",
-    "input": "{\"file\":\"main.c\",\"language\":\"c\"}"
-  }'
-```
-
----
-
-#### 5.2.4 negotiate.propose — 协商提议
-
-在 Agent 之间发起协商提议。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "negotiate.propose",
-  "params": {
-    "proposal": "{\"action\":\"share_resource\",\"resource\":\"gpu-0\"}",
-    "target_agent": "agentrt-0000000000000001-00000010"
-  },
-  "id": 4
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "proposal_id": "prop-001",
-    "status": "proposed"
-  },
-  "id": 4
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/a2a \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "negotiate.propose",
-    "params": {
-      "proposal": "{\"action\":\"share_resource\",\"resource\":\"gpu-0\"}",
-      "target_agent": "agentrt-0000000000000001-00000010"
-    },
-    "id": 4
-  }'
-```
-
----
-
-#### 5.2.5 consensus.vote — 共识投票
-
-对协商提议进行投票。
-
-**请求格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "method": "consensus.vote",
-  "params": {
-    "proposal_id": "prop-001",
-    "vote": "approve",
-    "reason": "资源分配合理"
-  },
-  "id": 5
-}
-```
-
-**响应格式：**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "result": {
-    "proposal_id": "prop-001",
-    "vote": "approve",
-    "consensus_reached": true
-  },
-  "id": 5
-}
-```
-
-**curl 示例：**
-
-```bash
-curl -X POST http://localhost:8080/a2a \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "method": "consensus.vote",
-    "params": {
-      "proposal_id": "prop-001",
-      "vote": "approve",
-      "reason": "资源分配合理"
-    },
-    "id": 5
-  }'
-```
-
----
+任务状态经 `a2a.get_task` 查询；`a2a.update_task` 只允许推进状态与附加上下文，
+终态由 `a2a.cancel_task` 或任务完成事件确定。
 
 ### 5.3 OpenAI 兼容 API
 
@@ -2155,7 +544,7 @@ Airymax Gateway 提供与 OpenAI API 兼容的接口，允许使用 OpenAI SDK �
 
 ```json
 {
-  "model": "gpt-4",
+  "model": "<model-id>",
   "messages": [
     {"role": "system", "content": "You are a helpful assistant."},
     {"role": "user", "content": "Hello! What is Airymax?"}
@@ -2167,7 +556,7 @@ Airymax Gateway 提供与 OpenAI API 兼容的接口，允许使用 OpenAI SDK �
 
 | 参数 | 类型 | 必填 | 说明 |
 |:-----|:-----|:-----|:-----|
-| `model` | string | 是 | 模型名称（默认 `gpt-4`） |
+| `model` | string | 否 | 模型名称；缺省时用服务端默认模型（`llm.list_models` 可查，或由 `AIRY_AGENT_MODEL` 指定） |
 | `messages` | array | 是 | 对话消息数组 |
 | `temperature` | number | 否 | 采样温度，默认 0.7 |
 | `max_tokens` | number | 否 | 最大生成 token 数，默认 4096 |
@@ -2180,7 +569,7 @@ Airymax Gateway 提供与 OpenAI API 兼容的接口，允许使用 OpenAI SDK �
   "id": "chatcmpl-xxx",
   "object": "chat.completion",
   "created": 1718700000,
-  "model": "gpt-4",
+  "model": "<model-id>",
   "choices": [
     {
       "index": 0,
@@ -2211,11 +600,11 @@ Airymax Gateway 提供与 OpenAI API 兼容的接口，允许使用 OpenAI SDK �
 **curl 示例：**
 
 ```bash
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:2027/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-api-key" \
   -d '{
-    "model": "gpt-4",
+    "model": "<model-id>",
     "messages": [
       {"role": "user", "content": "Hello! What is Airymax?"}
     ],
@@ -2230,12 +619,12 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="http://localhost:2027/v1",
     api_key="sk-your-api-key"
 )
 
 response = client.chat.completions.create(
-    model="gpt-4",
+    model="<model-id>",
     messages=[{"role": "user", "content": "Hello!"}]
 )
 print(response.choices[0].message.content)
@@ -2251,7 +640,7 @@ print(response.choices[0].message.content)
 
 ```json
 {
-  "model": "text-embedding-ada-002",
+  "model": "<embedding-model>",
   "input": "The quick brown fox jumps over the lazy dog"
 }
 ```
@@ -2273,7 +662,7 @@ print(response.choices[0].message.content)
       "embedding": [0.01, 0.02, 0.03, "..."]
     }
   ],
-  "model": "text-embedding-ada-002",
+  "model": "<embedding-model>",
   "usage": {
     "prompt_tokens": 8,
     "total_tokens": 8
@@ -2292,11 +681,11 @@ print(response.choices[0].message.content)
 **curl 示例：**
 
 ```bash
-curl -X POST http://localhost:8080/v1/embeddings \
+curl -X POST http://localhost:2027/v1/embeddings \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-api-key" \
   -d '{
-    "model": "text-embedding-ada-002",
+    "model": "<embedding-model>",
     "input": "The quick brown fox jumps over the lazy dog"
   }'
 ```
@@ -2314,7 +703,7 @@ curl -X POST http://localhost:8080/v1/embeddings \
   "object": "list",
   "data": [
     {
-      "id": "gpt-4",
+      "id": "<model-id>",
       "object": "model",
       "owned_by": "agentrt"
     }
@@ -2325,43 +714,19 @@ curl -X POST http://localhost:8080/v1/embeddings \
 **curl 示例：**
 
 ```bash
-curl http://localhost:8080/v1/models \
+curl http://localhost:2027/v1/models \
   -H "Authorization: Bearer sk-your-api-key"
 ```
 
 ---
 
-### 5.4 OpenJiuwen（二进制协议）
+### 5.4 OpenJiuwen（规划中）
 
-**端点：** `POST /ojiuwen`
+`openjiuwen` 仅在协议目录（`protocols/catalog`）中登记为集成型协议，标注
+`BINARY` / `LOW_LATENCY` / `CRC_CHECKSUM` 能力；**当前版本没有对应的适配器
+实现，也没有对外端点**。任何 OpenJiuwen 二进制帧都不会被 Gateway 解析，
+请勿据此对接。落地时须先在 `gateway/.manifest` 登记能力并补齐适配器与测试。
 
-OpenJiuwen 是 Airymax 支持的自定义二进制协议，用于高性能场景下的 Agent 间通信。请求和响应均使用 `application/octet-stream` 格式。
-
-**特性：**
-
-- 二进制编码，低延迟高吞吐
-- 支持消息压缩和加密
-- 适用于 Agent 间大量数据传输
-
-**请求格式：** 二进制数据流，Content-Type 为 `application/octet-stream`
-
-**响应格式：** 二进制数据流
-
-**健康检查：**
-
-```bash
-curl http://localhost:8080/ojiuwen/health
-```
-
-**curl 示例（发送二进制数据）：**
-
-```bash
-# 发送二进制文件
-curl -X POST http://localhost:8080/ojiuwen \
-  -H "Content-Type: application/octet-stream" \
-  --data-binary @request.bin \
-  -o response.bin
-```
 
 ---
 
@@ -2467,7 +832,7 @@ HTTP 状态码：`429 Too Many Requests`
 
 ### 7.2 分页（Pagination）
 
-支持分页的方法（如 `task.list`、`memory.search`）使用 `limit` 和 `offset` 参数进行分页：
+列表类方法是否支持分页由所属守护进程契约决定，支持时使用 `limit` 和 `offset` 参数：
 
 | 参数 | 类型 | 默认值 | 说明 |
 |:-----|:-----|:-------|:-----|
@@ -2497,11 +862,11 @@ Airymax Gateway 支持通过 WebSocket 进行 JSON-RPC 2.0 双向通信，适用
 
 ### 8.1 连接
 
-**WebSocket 端点：** `ws://localhost:8081`（默认端口）
+**WebSocket 端点：** `ws://localhost:2028`（默认端口）
 
 ```javascript
 // JavaScript 示例
-const ws = new WebSocket('ws://localhost:8081');
+const ws = new WebSocket('ws://localhost:2028');
 
 ws.onopen = () => {
   console.log('WebSocket 连接已建立');
@@ -2518,7 +883,7 @@ WebSocket 通信完全遵循 JSON-RPC 2.0 协议，每条消息为一个完整�
 // 发送 JSON-RPC 请求
 ws.send(JSON.stringify({
   jsonrpc: "2.0",
-  method: "ping",
+  method: "info.health",
   id: 1
 }));
 
@@ -2527,8 +892,9 @@ ws.send(JSON.stringify({
   jsonrpc: "2.0",
   method: "task.submit",
   params: {
-    input: "{\"action\":\"analyze\"}",
-    timeout_ms: 30000
+    goal: "分析当前构建失败原因",
+    mode: "task",
+    success_criteria: ["给出失败阶段", "给出修复建议"]
   },
   id: 2
 }));
@@ -2541,9 +907,9 @@ ws.onmessage = (event) => {
   const response = JSON.parse(event.data);
   
   if (response.id === 1) {
-    console.log('Ping 响应:', response.result);
+    console.log('健康状态:', response.result);
   } else if (response.id === 2) {
-    console.log('任务已提交:', response.result.task_id);
+    console.log('任务已提交:', response.result);
   }
   
   // 处理错误响应
@@ -2560,10 +926,10 @@ WebSocket 支持 JSON-RPC 2.0 通知（无需 `id` 字段的请求），用于�
 ```json
 {
   "jsonrpc": "2.0",
-  "method": "task.status_changed",
+  "method": "task_state",
   "params": {
-    "task_id": "agentrt-0000000000000001-00000001",
-    "status": 2
+    "task_id": "task-1718700000-1",
+    "state": "executing"
   }
 }
 ```
@@ -2573,7 +939,7 @@ WebSocket 支持 JSON-RPC 2.0 通知（无需 `id` 字段的请求），用于�
 WebSocket 连接支持通过查询参数传递 API Key：
 
 ```javascript
-const ws = new WebSocket('ws://localhost:8081?api_key=sk-your-api-key');
+const ws = new WebSocket('ws://localhost:2028?api_key=sk-your-api-key');
 ```
 
 或在连接建立后通过首个消息发送认证信息：
@@ -2609,7 +975,7 @@ let reconnectAttempts = 0;
 const maxReconnectAttempts = 5;
 
 function connectWebSocket() {
-  const ws = new WebSocket('ws://localhost:8081');
+  const ws = new WebSocket('ws://localhost:2028');
 
   ws.onclose = (event) => {
     if (reconnectAttempts < maxReconnectAttempts) {
@@ -2636,41 +1002,41 @@ function connectWebSocket() {
 
 ```bash
 # 健康检查
-curl http://localhost:8080/health
+curl http://localhost:2027/health
 
 # 心跳检测
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"ping","id":1}'
+  -d '{"jsonrpc":"2.0","method":"info.health","id":1}'
 
 # 提交任务
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"task.submit","params":{"input":"{\"action\":\"test\"}"},"id":1}'
+  -d '{"jsonrpc":"2.0","method":"task.submit","params":{"goal":"执行一次自检","client":"cli"},"id":1}'
 
-# 查询任务状态
-curl -X POST http://localhost:8080/ \
+# 查询智能体
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"task.status","params":{"task_id":"YOUR_TASK_ID"},"id":2}'
+  -d '{"jsonrpc":"2.0","method":"agent.list","params":{},"id":2}'
 
 # OpenAI Chat Completions
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:2027/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-key" \
-  -d '{"model":"gpt-4","messages":[{"role":"user","content":"Hello!"}]}'
+  -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello!"}]}'
 
-# 列出协议适配器
-curl http://localhost:8080/health
+# 健康探针
+curl http://localhost:2027/health
 
-# 协议统计
-curl http://localhost:8080/metrics
+# 运行态指标
+curl http://localhost:2027/metrics
 ```
 
 ### 环境变量速查
 
 | 环境变量 | 默认值 | 说明 |
 |:---------|:-------|:-----|
-| `AIRY_ENDPOINT` | `http://127.0.0.1:8080` | Gateway 端点地址 |
+| `AIRY_ENDPOINT` | `http://127.0.0.1:2027` | Gateway 端点地址 |
 | `AIRY_API_KEY` | （空） | API 认证密钥 |
 | `AIRY_MAX_TASKS` | `256` | 最大任务数 |
 | `AIRY_MAX_RECORDS` | `1024` | 最大记忆记录数 |

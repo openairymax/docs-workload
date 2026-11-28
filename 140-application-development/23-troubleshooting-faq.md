@@ -15,13 +15,13 @@
 
 ```bash
 # 1. 检查端口占用
-lsof -i :8080 || netstat -tlnp | grep 8080
+lsof -i :2027 || netstat -tlnp | grep 2027
 
 # 2. 检查配置文件
 cat agentrt/gateway/config/gateway.yaml
 
 # 3. 前台模式启动查看详细日志
-./bin/gateway_d -h 0.0.0.0 -p 8080 -d
+./bin/gateway_d -h 0.0.0.0 -p 2027 -d
 
 # 4. 检查依赖服务
 curl -s http://localhost:6379/ping 2>/dev/null || echo "Redis不可达"
@@ -46,15 +46,14 @@ psql -h localhost -U agentrt -c "SELECT 1" 2>/dev/null || echo "PostgreSQL不可
 
 ```bash
 # 1. 检查网关健康状态
-curl -s http://localhost:8080/health | python3 -m json.tool
+curl -s http://localhost:2027/health | python3 -m json.tool
 
 # 2. 检查熔断器状态
-curl -s http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"circuit_breaker.status","id":1}'
+airy_cli breakers
 
-# 3. 检查服务发现状态
-curl -s -X POST http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"service.list","id":1}'
+# 3. 检查智能体清单
+curl -s -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"agent.list","id":1}'
 
 # 4. 检查系统资源
 top -bn1 | head -20
@@ -66,8 +65,8 @@ free -h
 
 | 原因 | 诊断特征 | 解决方案 |
 |------|---------|---------|
-| 熔断器开启 | `circuit_breaker.status` 返回 OPEN | 等待恢复或检查下游服务 |
-| 后端服务不可达 | `service.list` 显示 unhealthy | 重启后端服务 |
+| 熔断器开启 | `airy_cli breakers` 显示 open | 等待恢复或检查下游服务 |
+| 后端服务不可达 | `agent.list` 为空或返回错误 | 重启对应守护进程 |
 | 内存不足 | `free -h` 显示可用内存低 | 增加内存或减少并发 |
 | 连接池耗尽 | 大量请求排队 | 增大连接池配置 |
 | 死锁 | CPU低但无响应 | 重启网关，检查锁使用 |
@@ -103,15 +102,15 @@ echo '{"jsonrpc":"2.0","method":"agent.list","id":1}' | python3 -m json.tool
 
 ```bash
 # 1. 验证工具是否存在
-curl -s -X POST http://localhost:8080/mcp \
+curl -s -X POST http://localhost:2027/mcp \
   -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
 
 # 2. 检查参数格式
 # 确保arguments匹配inputSchema定义
 
 # 3. 检查工具服务状态
-curl -s -X POST http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"service.list","params":{"protocol":"mcp"},"id":1}'
+curl -s -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"tool.list_tools","id":1}'
 ```
 
 **常见原因**:
@@ -131,11 +130,11 @@ curl -s -X POST http://localhost:8080/ \
 
 ```bash
 # 1. 检查是否有注册的智能体
-curl -s -X POST http://localhost:8080/ \
+curl -s -X POST http://localhost:2027/ \
   -d '{"jsonrpc":"2.0","method":"agent.list","id":1}'
 
 # 2. 检查服务发现健康
-curl -s http://localhost:8080/ \
+curl -s http://localhost:2027/ \
   -d '{"jsonrpc":"2.0","method":"service.discovery.status","id":1}'
 
 # 3. 检查Redis连接（服务发现依赖Redis）
@@ -150,18 +149,18 @@ redis-cli ping
 
 ```bash
 # 1. 验证请求格式
-curl -v -X POST http://localhost:8080/v1/chat/completions \
+curl -v -X POST http://localhost:2027/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer test-key" \
   -d '{"model":"agentrt-default","messages":[{"role":"user","content":"test"}]}'
 
 # 2. 检查模型列表
-curl -s http://localhost:8080/v1/models \
+curl -s http://localhost:2027/v1/models \
   -H "Authorization: Bearer test-key"
 
-# 3. 检查LLM服务状态
-curl -s -X POST http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"service.list","params":{"type":"llm"},"id":1}'
+# 3. 检查 LLM 服务状态
+curl -s -X POST http://localhost:2027/ \
+  -d '{"jsonrpc":"2.0","method":"llm.list_models","id":1}'
 ```
 
 **常见原因**:
@@ -242,9 +241,9 @@ grep heartbeat agentrt/gateway/config/*.yaml
 **诊断步骤**:
 
 ```bash
-# 1. 查看熔断器状态
-curl -s -X POST http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"circuit_breaker.list","id":1}'
+# 1. 查看熔断读数（未闭合/总数/累计跳闸）
+airy_cli breakers
+airy_cli breakers --json
 
 # 2. 查看失败原因
 # 检查下游服务日志
@@ -272,9 +271,11 @@ traceroute downstream-service
 # 检查下游服务是否恢复
 curl -s http://downstream-service:port/health
 
-# 手动重置熔断器（仅紧急情况）
-curl -s -X POST http://localhost:8080/ \
-  -d '{"jsonrpc":"2.0","method":"circuit_breaker.reset","params":{"service":"target"},"id":1}'
+# 确认下游恢复后，等待半开探测自动闭合
+airy_cli breakers
+
+# 熔断读数来自 llm 服务，紧急情况可重启对应守护进程复位
+airy_cli status
 ```
 
 ---
@@ -339,7 +340,7 @@ docker compose exec gateway nslookup postgres
 
 ```bash
 # 检查指标端点
-curl -s http://localhost:8080/metrics | head -20
+curl -s http://localhost:2027/metrics | head -20
 
 # 检查Prometheus配置
 cat agentrt/gateway/docker/monitoring/prometheus.yml
@@ -372,7 +373,7 @@ curl -s 'http://localhost:9090/api/v1/query?query=up'
 **A**: 开发环境 2核CPU/4GB内存/20GB磁盘；生产环境 4核CPU/8GB内存/50GB磁盘。
 
 ### Q3: 如何查看Airymax版本？
-**A**: `./gateway_d -v` 或 `curl http://localhost:8080/health`
+**A**: `./gateway_d -v` 或 `curl http://localhost:2027/health`
 
 ### Q4: 如何启用多协议支持？
 **A**: 编译时添加 `-DENABLE_MCP=ON -DENABLE_A2A=ON -DENABLE_OPENAI=ON`
@@ -655,7 +656,7 @@ AIRY_AUDIT_ENABLED=true
 
 ```bash
 # 1. 查看任务详情
-curl http://localhost:8080/api/v1/tasks/<task_id> | jq .
+curl http://localhost:2027/api/v1/tasks/<task_id> | jq .
 
 # 2. 查看内核实时日志
 docker logs -f agentrt-kernel-dev 2>&1 | grep -E "(task_id=<task_id>|ERROR|WARN)"
@@ -667,7 +668,7 @@ curl http://localhost:8001/health
 docker stats agentrt-kernel-dev --no-stream
 
 # 5. 取消卡住的任务
-curl -X POST http://localhost:8080/api/v1/tasks/<task_id>/cancel
+curl -X POST http://localhost:2027/api/v1/tasks/<task_id>/cancel
 ```
 
 **常见原因**:
@@ -708,7 +709,7 @@ sudo ufw allow 8080/tcp
 
 ```yaml
 # ❌ 错误：使用了localhost（在容器内指向自身）
-AIRY_IPC_URL=http://localhost:8080
+AIRY_IPC_URL=http://localhost:2027
 
 # ✅ 正确：使用服务名（Docker DNS解析）
 AIRY_IPC_URL=http://kernel:8080
@@ -824,7 +825,7 @@ storage_yearly = (10000 * 100KB * 365 + 1GB * 365) * 3 ≈ 4TB（3副本）
 ./scripts/backup.sh --full --output ./backups/pre-upgrade-$(date +%Y%m%d)
 
 # 2. 记录当前版本
-curl http://localhost:8080/health | jq '.version'
+curl http://localhost:2027/health | jq '.version'
 
 # 3. 查看变更日志
 cat ../../CHANGELOG.md | grep -A50 "## [1.0.0]"
@@ -848,7 +849,7 @@ docker compose -f docker/docker-compose.yml exec postgres psql -U agentrt -d age
 docker compose -f docker/docker-compose.yml up -d --no-deps --build kernel
 
 # 5. 验证升级
-curl http://localhost:8080/health
+curl http://localhost:2027/health
 ./scripts/smoke-test.sh
 ```
 

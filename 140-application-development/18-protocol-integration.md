@@ -51,23 +51,21 @@
 | 方法 | 说明 | 参数 |
 |------|------|------|
 | `agent.list` | 列出智能体 | `{filter?: string}` |
-| `agent.create` | 创建智能体 | `{name: string, config: object}` |
-| `agent.delete` | 删除智能体 | `{agent_id: string}` |
-| `skill.list` | 列出技能 | `{agent_id?: string}` |
-| `skill.execute` | 执行技能 | `{skill_id: string, params: object}` |
-| `task.list` | 列出任务 | `{status?: string}` |
-| `task.create` | 创建任务 | `{type: string, params: object}` |
-| `service.list` | 列出服务 | `{protocol?: string}` |
-| `config.get` | 获取配置 | `{key: string}` |
-| `config.set` | 设置配置 | `{key: string, value: any}` |
+| `agent.spawn` | 创建智能体 | `{spec: object}` |
+| `agent.terminate` | 终止智能体 | `{agent_id: string}` |
+| `tool.list_tools` | 列出工具 | `{agent_id?: string}` |
+| `tool.execute` | 执行工具 | `{tool_id: string, params: object}` |
+| `task.submit` | 提交任务 | `{agent_id: string, input: object}` |
+| `llm.list_models` | 列出模型 | `{}` |
+| `info.system` | 获取系统信息 | `{}` |
 
 ### 2.3 批量请求
 
 ```json
 [
   {"jsonrpc": "2.0", "method": "agent.list", "id": 1},
-  {"jsonrpc": "2.0", "method": "service.list", "id": 2},
-  {"jsonrpc": "2.0", "method": "task.list", "id": 3}
+  {"jsonrpc": "2.0", "method": "llm.list_models", "id": 2},
+  {"jsonrpc": "2.0", "method": "tool.list_tools", "id": 3}
 ]
 ```
 
@@ -232,12 +230,12 @@ MCP 是专为 LLM 工具集成设计的协议，Airymax 网关作为 MCP Server 
 
 ### 3.5 MCP → JSON-RPC 映射
 
-| MCP 方法 | JSON-RPC 方法 | 说明 |
-|----------|--------------|------|
-| `tools/list` | `skill.list` | 工具映射为技能 |
-| `tools/call` | `skill.execute` | 工具调用映射为技能执行 |
-| `resources/list` | `service.list` | 资源映射为服务 |
-| `resources/read` | `config.get` | 资源读取映射为配置获取 |
+| MCP 方法 | 处理位置 | 说明 |
+|----------|---------|------|
+| `tools/list` | 网关 MCP server 原生 | 返回已注册工具清单 |
+| `tools/call` | 网关 MCP server 原生 | 转发至工具执行域 |
+| `resources/list` | 网关 MCP server 原生 | 返回可用资源 |
+| `prompts/list` | 网关 MCP server 原生 | 返回提示模板 |
 
 ### 3.6 Claude Desktop 集成配置
 
@@ -249,7 +247,7 @@ MCP 是专为 LLM 工具集成设计的协议，Airymax 网关作为 MCP Server 
       "command": "npx",
       "args": ["-y", "@agentrt/mcp-adapter"],
       "env": {
-        "AIRY_GATEWAY_URL": "http://localhost:8080",
+        "AIRY_GATEWAY_URL": "http://localhost:2027",
         "AIRY_API_KEY": "your-api-key"
       }
     }
@@ -339,10 +337,10 @@ A2A 协议支持智能体之间的发现、协商与任务委派，是构建多�
 
 | A2A 方法 | JSON-RPC 方法 | 说明 |
 |----------|--------------|------|
-| `agent/discover` | `agent.list` | 发现映射为列表查询 |
-| `task/delegate` | `task.create` | 委派映射为任务创建 |
-| `task/status` | `task.list` | 状态查询映射为任务列表 |
-| `agent/capability` | `service.list` | 能力查询映射为服务列表 |
+| `agent/discover` | `a2a.discover_agents` | 发现映射为智能体发现 |
+| `task/delegate` | `a2a.create_task` | 委派映射为任务创建 |
+| `task/status` | `a2a.get_task` | 状态查询映射为任务读取 |
+| `agent/capability` | `agent.list` | 能力查询映射为智能体列表 |
 
 ### 4.5 多智能体协作模式
 
@@ -352,7 +350,7 @@ A2A 协议支持智能体之间的发现、协商与任务委派，是构建多�
 │ (协调者)  │ ◄────────────────── │ (执行者)  │
 └──────────┘    A2A delegate     └──────────┘
      │                                  │
-     │  JSON-RPC task.create            │ JSON-RPC task.update
+     │  JSON-RPC a2a.create_task     │ JSON-RPC a2a.update_task
      ▼                                  ▼
 ┌──────────────────────────────────────────┐
 │              IPC Service Bus             │
@@ -366,7 +364,7 @@ A2A 协议支持智能体之间的发现、协商与任务委派，是构建多�
 ### 5.1 Chat Completions
 
 ```bash
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:2027/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $AIRY_API_KEY" \
   -d '{
@@ -409,7 +407,7 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 ### 5.2 Models 列表
 
 ```bash
-curl http://localhost:8080/v1/models \
+curl http://localhost:2027/v1/models \
   -H "Authorization: Bearer $AIRY_API_KEY"
 ```
 
@@ -428,14 +426,14 @@ curl http://localhost:8080/v1/models \
 
 | OpenAI 端点 | JSON-RPC 方法 | 说明 |
 |-------------|--------------|------|
-| `POST /v1/chat/completions` | `llm.chat` | 聊天补全映射为LLM调用 |
-| `GET /v1/models` | `service.list` | 模型列表映射为服务列表 |
-| `POST /v1/embeddings` | `llm.embed` | 嵌入映射为LLM嵌入 |
+| `POST /v1/chat/completions` | `llm.complete` | 聊天补全映射为 LLM 调用 |
+| `GET /v1/models` | `llm.list_models` | 网关按路径直分发，返回 OpenAI 形状模型清单 |
+| `POST /v1/embeddings` | `llm.embeddings` | 嵌入映射为 LLM 嵌入 |
 
 ### 5.4 流式响应 (SSE)
 
 ```bash
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:2027/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $AIRY_API_KEY" \
   -d '{
@@ -466,7 +464,7 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 
 ```bash
 # 所有协议均可通过统一端点接入，网关自动检测
-curl -X POST http://localhost:8080/ \
+curl -X POST http://localhost:2027/ \
   -H "Content-Type: application/json" \
   -d '<任意协议格式的请求>'
 ```
@@ -501,11 +499,11 @@ OpenAI     llm.chat      tools/call    task/delegate Identity
 ```bash
 # 完整测试套件
 python3 tests/integration/test_protocol_compatibility.py \
-  --gateway http://localhost:8080 --verbose
+  --gateway http://localhost:2027 --verbose
 
 # 仅测试特定协议
 python3 tests/integration/test_protocol_compatibility.py \
-  --gateway http://localhost:8080 --category jsonrpc
+  --gateway http://localhost:2027 --category jsonrpc
 
 # CI环境运行
 # 由 .gitcode/workflows/protocol-compatibility.yml 自动执行
