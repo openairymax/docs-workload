@@ -1,9 +1,9 @@
 # 提示词压缩方案
 
 > **文档定位**：AirymaxRT（agentrt）提示词压缩（Prompt Compression）方案设计与选型（A/B 验证）
-> **版本**：0.1.0
-> **更新**：2026-09-19
-> **状态**：L1 规则裁剪与 L2 抽取摘要已落地（`mem.compress` 方法面）；L2 默认关，须过最小 A/B 门禁（`acr`/`ttft`/灰度开关，fail-closed）方可生效；L3 / `llm_summarize` 未实现，归 0.1.19
+> **版本**：0.1.1
+> **更新**：2026-12-03
+> **状态**：L1/L2/L3 全部落地（`mem.compress` 方法面）；L2/L3 默认关，共用最小 A/B 门禁（`acr`/`ttft`/灰度开关，fail-closed）；L3 经注入式摘要器接 llm.complete（本地快模型），摘要器失败或不省 token 时回滚
 > **上级文档**：[语义缓存与上下文台账](13-semantic-cache-context-ledger.md) · [系统架构总览](01-system-architecture.md)
 
 ---
@@ -62,6 +62,7 @@ LLM 上下文窗口是有限且昂贵的资源。长会话中历史消息、工�
 - **动作**：调用本地快模型（think_d 的 t1-f fast model）对历史上下文生成结构化摘要（保留：任务目标、关键约束、已得出结论、未解决问题），以 `compressed` 块替换原始消息。
 - **成本**：一次小模型推理（token 成本远低于原始消息的再次推理）。
 - **质量影响**：潜在失真（摘要可能丢失细节或产生幻觉）。
+- **落地形态**：注入式摘要器（`compress_summarize_fn`）——`mem.compress` 侧经 daemon RPC 调 `llm.complete`（llm.sock）；摘要器失败返回 NULL 或摘要不省 token 时整组回滚，兜底层不阻断压缩主路径。候选窗口折叠条目进 plans 供 `ledger.mark` 审计，不进重组上下文。
 - **选型结论**：**默认关闭**，仅在 A/B 门禁达标后灰度开启（高风险）。
 
 ### 综合选型：分层级联（L1 → L2 → L3）
@@ -81,7 +82,7 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 
 ## 4. A/B 验证设计
 
-> **实现状态**：最小 A/B 门禁已落地（`compress.h` / `compress.c`）——以 `acr`（答案保真率，阈值 ≥0.95）、`ttft_ms`（首字延迟，阈值 ≤800ms）、灰度开关为输入，数据不可用（负值）一律拒绝（fail-closed）；门禁状态经 `mem.compress` 响应与 `/stats mem` 暴露。完整离线基准集评测、在线灰度放量与阈值策略外置归 0.2.x（L3 依赖的 `llm_summarize` 归 0.1.19）。
+> **实现状态**：最小 A/B 门禁已落地（`compress.h` / `compress.c`）——以 `acr`（答案保真率，阈值 ≥0.95）、`ttft_ms`（首字延迟，阈值 ≤800ms）、灰度开关为输入，数据不可用（负值）一律拒绝（fail-closed）；L2/L3 共用同一门禁，门禁状态经 `mem.compress` 响应与 `/stats mem` 暴露。完整离线基准集评测、在线灰度放量与阈值策略外置归 0.2.x。
 
 ### 4.1 实验设置
 
@@ -118,6 +119,7 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
   "compress": {
     "l1_enabled": true,
     "l2_enabled": false,          // 默认关；显式开启后仍须 gate 放行
+    "l3_enabled": false,          // 默认关；还须 gate 放行 + 摘要器就位（llm.complete）
     "gate": {
       "grayscale": false,         // 灰度总开关（默认关 → fail-closed）
       "acr": -1.0,                // 实测答案保真率；< 0 表示数据不可用（拒绝）
@@ -130,7 +132,7 @@ ledger.mark(compressed) → ledger.append(compressed 块) → 回放可审计
 }
 ```
 
-> 环境变量等价注入：`AIRY_MEM_COMPRESS_GATE_ACR` / `AIRY_MEM_COMPRESS_GATE_TTFT_MS`。`llm_summarize` 配置面未实现（L3 归 0.1.19）；max_tool_tokens / max_turns / dedup 经 `mem.compress` 参数面声明（默认 1024 / 20 / 开）。
+> 环境变量等价注入：`AIRY_MEM_COMPRESS_GATE_ACR` / `AIRY_MEM_COMPRESS_GATE_TTFT_MS` / `AIRY_MEM_COMPRESS_GATE_GRAYSCALE` / `AIRY_MEM_COMPRESS_L2` / `AIRY_MEM_COMPRESS_L3_ENABLED`（均默认 fail-closed 关断）。max_tool_tokens / max_turns / dedup 经 `mem.compress` 参数面声明（默认 1024 / 20 / 开）。
 
 ---
 
