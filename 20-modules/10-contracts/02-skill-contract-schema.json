@@ -28,20 +28,20 @@
     },
     "skill_name": {
       "type": "string",
-      "description": "技能可读名称
+      "description": "技能可读名称"
     },
     "version": {
       "type": "string",
-      "description": "技能自身版本号（语义化版本号）,
+      "description": "技能自身版本号（语义化版本号）",
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
     },
     "description": {
       "type": "string",
-      "description": "技能的简要描述
+      "description": "技能的简要描述"
     },
     "type": {
       "type": "string",
-      "description": "技能类型,
+      "description": "技能类型",
       "enum": ["tool", "code", "api", "file", "browser", "db", "shell"]
     },
     "executable": {
@@ -90,7 +90,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1,
-            "description": "历史成功率（0-1）
+            "description": "历史成功率（0-1）"
           }
         },
         "additionalProperties": false
@@ -143,7 +143,7 @@
         "token_per_task_avg": {
           "type": "integer",
           "minimum": 0,
-          "description": "单次任务平均 Token 消耗
+          "description": "单次任务平均 Token 消耗"
         },
         "api_cost_per_task": {
           "type": "number",
@@ -171,7 +171,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 5,
-          "description": "用户评分（1-5）
+          "description": "用户评分（1-5）"
         },
         "verified_provider": {
           "type": "boolean",
@@ -180,7 +180,7 @@
         "last_audit": {
           "type": "string",
           "format": "date",
-          "description": "上次审计日期（ISO 8601）
+          "description": "上次审计日期（ISO 8601）"
         }
       },
       "additionalProperties": false
@@ -193,7 +193,7 @@
   },
   "definitions": {
     "json_schema": {
-      "description": "JSON Schema 对象（符合 JSON Schema Draft-07）,
+      "description": "JSON Schema 对象（符合 JSON Schema Draft-07）",
       "type": "object",
       "properties": {
         "$ref": { "type": "string", "format": "uri" }
