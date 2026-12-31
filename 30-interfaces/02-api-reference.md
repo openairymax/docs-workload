@@ -231,6 +231,19 @@ curl -X POST http://localhost:2027/ \
 流式事件 `task_state` 的 `state` 取值：`submitted`、`planned`、`executing`、
 `completed`、`paused`、`failed`、`cancelled`、`unverified`。
 
+`task_state`、`run_end` 与同步 `result` 中的 `tokens` 统一为三键数字对象：
+
+```json
+{"input": 128, "output": 32, "total": 160}
+```
+
+- `input`/`output`/`total` 缺省为 `0`，不得为 `null` 或缺失；客户端直接读取展示，
+  无需空值兜底。
+- `input + output` 与 `total` 可能因上游只报总量而不相等；估算值由同帧
+  `usage.source` 标注，不再在 `tokens` 内增加额外键。
+- 三处载荷由 `agent_d` 的 `agent_tokens_obj()` 统一构建，TUI/CLI/Desktop
+  只消费该对象，不保留旧标量或平铺字段分支。
+
 ### 3.4 agent.* — 智能体
 
 | 方法 | 说明 |
