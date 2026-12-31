@@ -1014,35 +1014,38 @@ function connectWebSocket() {
 ### 常用 curl 命令速查
 
 ```bash
+# 网关基址取端口 SSoT（commons/include/airy_defaults.h 的 AIRY_PORT_GATEWAY_HTTP）
+GW="http://localhost:${AIRY_PORT_GATEWAY_HTTP}"
+
 # 健康检查
-curl http://localhost:2027/health
+curl "$GW/health"
 
 # 心跳检测
-curl -X POST http://localhost:2027/ \
+curl -X POST "$GW/" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"info.health","id":1}'
 
 # 提交任务
-curl -X POST http://localhost:2027/ \
+curl -X POST "$GW/" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"task.submit","params":{"goal":"执行一次自检","client":"cli"},"id":1}'
 
 # 查询智能体
-curl -X POST http://localhost:2027/ \
+curl -X POST "$GW/" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"agent.list","params":{},"id":2}'
 
 # OpenAI Chat Completions
-curl -X POST http://localhost:2027/v1/chat/completions \
+curl -X POST "$GW/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-your-key" \
   -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello!"}]}'
 
 # 健康探针
-curl http://localhost:2027/health
+curl "$GW/health"
 
 # 运行态指标
-curl http://localhost:2027/metrics
+curl "$GW/metrics"
 ```
 
 ### 环境变量速查
