@@ -79,10 +79,14 @@ Airymax 使用**单一统一配置文件** `configs/agentrt.yaml`，包含所有
 
 | 环境 | 配置路径 | 用途 |
 |------|---------|------|
-| **源码安装** | `configs/agentrt.yaml` | 统一配置（kernel/llm/memory/security/multi_agent/gateway/hooks/plugins/observability） |
+| **源码树/开发** | `configs/agentrt.yaml` | 统一配置（kernel/llm/memory/security/multi_agent/gateway/hooks/plugins/observability） |
+| **安装部署** | `$AIRY_HOME/config/agentrt.yaml` | 安装器落盘的同一份根配置 |
+| **Docker镜像** | `/app/config/agentrt.yaml` | 容器内根配置（`AIRY_HOME=/app`） |
 | **Docker开发** | `docker/.env` | Docker Compose 环境变量 |
 | **Docker生产** | `docker/.env.production` | 生产环境变量 |
 | **Kubernetes** | ConfigMap/Secret | K8s 原生配置 |
+
+配置加载器优先读取 `$AIRY_HOME/config/agentrt.yaml`（存在时），否则回退到源码树的 `./configs/agentrt.yaml`。
 
 ---
 
