@@ -41,7 +41,7 @@
 
 | 维度 | L1（内核级） | L2（应用级） |
 |------|-------------|-------------|
-| 消息结构 | `airy_kernel_ipc_message_t`（40 字节，5 字段） | `struct airy_ipc_msg_hdr`（128 字节，8 字段，[SC] SSoT） |
+| 消息结构 | `airy_kernel_ipc_message_t`（40 字节，5 字段） | `struct airy_ipc_msg_hdr`（128 字节，11 字段，[SC] SSoT） |
 | 设计目标 | 极致性能、零依赖 | 自描述、可观测、跨进程 |
 | 桥接 | L2 header 序列化后作为 L1 message 的 payload 传输 |
 | 参考实现 | `agentrt/atoms/corekern/include/ipc.h` | `agentrt/daemons/common/include/ipc_service_bus.h` |
@@ -164,10 +164,11 @@ typedef struct {
 | `uint32_t payload_len` | `__u32 payload_len` | 保留，类型改为 UAPI `__u32` |
 | `uint32_t flags` | `__u16 flags` | 类型改为 UAPI `__u16`（16 位足够） |
 | `uint64_t timestamp_ns` | `__u64 timestamp_ns` | 保留，类型改为 UAPI `__u64` |
-| `uint32_t checksum` | — | 移除（CRC32 由传输层处理，不在固定头中） |
-| `uint32_t reserved` | `__u8 reserved[84]` | 扩展为 84 字节保留区，凑齐 128 字节 |
+| `uint32_t checksum` | `__u32 crc32` | 保留校验语义，改为 payload CRC32 字段（offset 52） |
+| — | `__u64 capability_badge` | 新增 Capability Folding 徽章（offset 40） |
+| `uint32_t reserved` | `__u8 reserved[72]` | 扩展为 72 字节保留区，凑齐 128 字节（offset 56） |
 | 宏 `ARE_IPC_MAGIC` | `AIRY_IPC_MAGIC` | 对齐 [SC] SSoT 命名 |
-| 宏 `ARE_IPC_HEADER_SIZE` | `AIRY_IPC_HDR_SZ` | 对齐 [SC] SSoT 命名 |
+| 宏 `ARE_IPC_HEADER_SIZE` | `AIRY_IPC_HDR_SIZE` | 对齐 [SC] SSoT 命名 |
 | 宏 `ARE_IPC_VERSION` | — | 移除（version 字段已移除） |
 | 宏 `ARE_IPC_MAX_SOURCE_LEN`/`ARE_IPC_MAX_TARGET_LEN` | — | 移除（source/target 字符串字段已移除） |
 
@@ -175,7 +176,7 @@ typedef struct {
 
 ### 2.2 字段语义
 
-> **说明**：以下字段语义基于 [SC] SSoT `struct airy_ipc_msg_hdr`（8 字段）。早期草案的 `version`/`protocol`/`msg_id`/`correlation_id`/`checksum` 字段已移除，对应能力由 `opcode`/`flags`/`trace_id`/`src_task` 承载（迁移关系见 §2.1 对应关系表）。
+> **说明**：以下字段语义基于 [SC] SSoT `struct airy_ipc_msg_hdr`（11 字段）。早期草案的 `version`/`protocol`/`msg_id`/`correlation_id` 字段已移除，对应能力由 `opcode`/`flags`/`trace_id`/`src_task` 承载；`checksum` 由 `crc32` 承载（迁移关系见 §2.1 对应关系表）。
 
 | 字段 | 必填 | 语义 |
 |------|------|------|
@@ -186,15 +187,17 @@ typedef struct {
 | `timestamp_ns` | 是 | 发送时刻的 CLOCK_REALTIME 纳秒时间戳（`__u64`），用于审计与超时计算 |
 | `src_task` | 是 | 源任务 ID（`__u64` 整型 task ID，非字符串名），便于审计与路由 |
 | `dst_task` | 是 | 目标任务 ID（`__u64` 整型 task ID）；广播时由上层路由层处理 |
-| `payload_len` | 是 | 0 表示无 payload；> `ARE_IPC_MAX_PAYLOAD` 拒绝（`__u32`） |
-| `reserved[84]` | 是 | 84 字节保留区，必须全零；未来版本可定义新字段（前向兼容） |
+| `capability_badge` | 是 | Capability Folding 64 位徽章（Epoch<<48 \| RandomTag<<16 \| Perms）；offset 40 |
+| `payload_len` | 是 | 0 表示无 payload；> `AIRY_IPC_MAX_PAYLOAD` 拒绝（`__u32`，offset 48） |
+| `crc32` | 否 | payload 的 CRC32（IEEE 802.3，`__u32`，offset 52）；fastpath 校验 |
+| `reserved[72]` | 是 | 72 字节保留区，必须全零；未来版本可定义新字段（前向兼容，offset 56） |
 
 ### 2.3 一致性要求
 
 - `sizeof(struct airy_ipc_msg_hdr)` 必须等于 128（CTS 用 `_Static_assert` 验证，已在 §2.1 定义）；
-- 结构体必须以 `__attribute__((packed))` 声明，禁止编译器插入对齐填充；
+- 结构体必须以 `AIRY_ALIGNED(64)` 声明（Layout C v4），字段按自然对齐排布，禁止使用 `__attribute__((packed))`；
 - 接收方在 magic 校验失败时**必须丢弃消息**，不得回复 ERROR（避免错误风暴）；
-- `reserved[84]` 必须全零；CRC32 校验由传输层处理，不在固定 128B 头中承载；
+- `reserved[72]` 必须全零；payload 完整性由 `crc32` 字段承载；
 - 早期草案的 `source`/`target` 字符串字段已移除，改用 `src_task`/`dst_task` 整型 task ID；daemon 名到 task ID 的映射由服务发现层（§7）维护。
 
 ---
@@ -800,7 +803,7 @@ int main(void) {
 
 ### 13.1 与原生实现的差异
 
-Airymax 原生 `ipc_bus_message_header_t` 适配层将旧 13 字段布局桥接至 [SC] SSoT `struct airy_ipc_msg_hdr`（8 字段 + `reserved[84]`）。本标准冻结字段布局为 v1（128 字节，`__attribute__((packed))`），原生实现需通过适配层桥接或迁移至本标准 ABI。
+Airymax 原生 `ipc_bus_message_header_t` 适配层将旧 13 字段布局桥接至 [SC] SSoT `struct airy_ipc_msg_hdr`（Layout C v4，11 字段 + `reserved[72]` + `AIRY_ALIGNED(64)`）。本标准冻结字段布局为 v1（128 字节），原生实现需通过适配层桥接或迁移至本标准 ABI。
 
 ---
 

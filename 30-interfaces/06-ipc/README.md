@@ -23,44 +23,48 @@
 
 ### 2.1 统一 IPC 消息头（ARE-IPC-01）
 
-> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agent-linux 共享同一物理头文件，逐字节相同）。本节代码必须与 `docs/docs-workload/50-engineering-standards/120-cross-project-code-sharing.md` §2.7（`struct airy_ipc_msg_hdr`，128 字节，8 字段，`__attribute__((packed))`，`_Static_assert(sizeof(...) == 128)`）以及源码 `agentrt/commons/include/airymax/ipc.h:67-80` 逐字节一致。
+> **SSoT 声明**：IPC 消息头结构体权威定义位于 `include/airymax/ipc.h`（[SC] 共享契约层，agentrt 与 agent-linux 共享同一物理头文件，逐字节相同）。本节代码必须与 `docs/docs-workload/50-engineering-standards/120-cross-project-code-sharing.md` §2.7（`struct airy_ipc_msg_hdr`，128 字节，11 字段，`AIRY_ALIGNED(64)`，`_Static_assert(sizeof(...) == 128)`）以及源码 `agentrt/commons/include/linux/airymax/ipc.h:74-102` 逐字节一致。
 >
-> **修正说明**：本节早期草案使用 `are_ipc_message_header_t`（typedef）+ `uint32_t/uint16_t/uint64_t` + 13 字段 + 无 `__attribute__((packed))` + 无 `_Static_assert`，与 [SC] SSoT 三重违规（命名/类型/布局）。已统一为 SSoT 版本 `struct airy_ipc_msg_hdr`（无 typedef）+ `__u32/__u16/__u64` UAPI 类型 + 8 字段 + `__attribute__((packed))` + `_Static_assert`。开放标准接口（`are_ipc_*` 函数族）仍可由第三方实现，但消息头结构体必须与 [SC] SSoT 逐字节一致。
+> **修正说明**：本节早期草案使用 `are_ipc_message_header_t`（typedef）+ `uint32_t/uint16_t/uint64_t` + 13 字段 + 无对齐声明 + 无 `_Static_assert`，与 [SC] SSoT 三重违规（命名/类型/布局）。后续曾短暂统一到 8 字段 + `__attribute__((packed))` + `reserved[84]` 的过渡版，缺少 `capability_badge` 与 `crc32`；现统一为 Layout C v4：`struct airy_ipc_msg_hdr`（无 typedef）+ `__u32/__u16/__u64/__u8` UAPI 类型 + 11 字段 + `AIRY_ALIGNED(64)` + `_Static_assert`。开放标准接口（`are_ipc_*` 函数族）仍可由第三方实现，但消息头结构体必须与 [SC] SSoT 逐字节一致。
 
 ```c
-/* include/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agent-linux 逐字节共享 */
-#include <airymax/uapi_compat.h>  /* __u32/__u16/__u64/__u8 跨平台 UAPI 类型 */
+/* include/linux/airymax/ipc.h —— [SC] 共享契约层，agentrt 与 agent-linux 逐字节共享 */
+#include <linux/airymax/uapi_compat.h>  /* __u32/__u16/__u64/__u8 跨平台 UAPI 类型 */
 
-#define AIRY_IPC_MAGIC    0x41524531u   /* 'ARE1' —— IPC 消息头 magic */
-#define AIRY_IPC_HDR_SZ   128           /* 固定 128 字节消息头 */
+#define AIRY_IPC_MAGIC       0x41524531u  /* 'ARE1' —— IPC 消息头 magic */
+#define AIRY_IPC_HDR_SIZE    128          /* 固定 128 字节消息头 */
 
 /**
  * struct airy_ipc_msg_hdr - IPC message header (128 bytes, [SC] shared)
  * @magic: Must be AIRY_IPC_MAGIC (0x41524531 'ARE1').
  * @opcode: Operation code; see enum airy_ipc_op.
- * @flags: Message flags (AIRY_IPC_F_*).
+ * @flags: Message flags (AIRY_IPC_FLAG_*).
  * @trace_id: Distributed trace identifier for cross-daemon tracing.
- * @timestamp_ns: Timestamp in nanoseconds (CLOCK_REALTIME).
+ * @timestamp_ns: Timestamp in nanoseconds (monotonic).
  * @src_task: Source task identifier.
  * @dst_task: Destination task identifier.
+ * @capability_badge: 64-bit Capability Folding badge.
  * @payload_len: Payload length in bytes (excludes this 128B header).
- * @reserved: 84 bytes padding, must be zero.
+ * @crc32: CRC32 of payload (IEEE 802.3).
+ * @reserved: 72 bytes padding, must be zero.
  *
  * Fixed 128-byte header, layout never changes. Shared between
  * agentrt (user-space) and agent-linux (kernel) via [SC] contract layer.
  * Recipients MUST validate magic before processing.
  */
 struct airy_ipc_msg_hdr {
-    __u32   magic;          /* offset 0,  'ARE1' (0x41524531) */
-    __u16   opcode;         /* offset 4,  操作码（见 enum airy_ipc_op） */
-    __u16   flags;          /* offset 6,  消息标志（AIRY_IPC_F_*） */
-    __u64   trace_id;       /* offset 8,  分布式追踪 ID（贯穿全链路） */
-    __u64   timestamp_ns;   /* offset 16, 纳秒时间戳（CLOCK_REALTIME） */
-    __u64   src_task;       /* offset 24, 源任务 ID（整型 task ID，非字符串） */
-    __u64   dst_task;       /* offset 32, 目标任务 ID（整型 task ID，非字符串） */
-    __u32   payload_len;    /* offset 40, 负载长度（不含本 128B 头） */
-    __u8    reserved[84];   /* offset 44, 84 字节保留，必须为零 */
-} __attribute__((packed));
+    __u32   magic;             /* offset  0,  'ARE1' (0x41524531) */
+    __u16   opcode;            /* offset  4,  操作码（见 enum airy_ipc_op） */
+    __u16   flags;             /* offset  6,  消息标志（AIRY_IPC_FLAG_*） */
+    __u64   trace_id;          /* offset  8,  分布式追踪 ID（贯穿全链路） */
+    __u64   timestamp_ns;      /* offset 16,  纳秒时间戳（单调时钟） */
+    __u64   src_task;          /* offset 24,  源任务 ID（整型 task ID，非字符串） */
+    __u64   dst_task;          /* offset 32,  目标任务 ID（整型 task ID，非字符串） */
+    __u64   capability_badge;  /* offset 40,  Capability Folding badge（64 位） */
+    __u32   payload_len;       /* offset 48,  负载长度（不含本 128B 头） */
+    __u32   crc32;             /* offset 52,  payload 的 CRC32（IEEE 802.3） */
+    __u8    reserved[72];      /* offset 56,  72 字节保留，必须为零 */
+} AIRY_ALIGNED(64);
 
 _Static_assert(sizeof(struct airy_ipc_msg_hdr) == 128,
     "IPC message header must be exactly 128 bytes");
@@ -82,8 +86,9 @@ _Static_assert(sizeof(struct airy_ipc_msg_hdr) == 128,
 | `uint32_t payload_len` | `__u32 payload_len` | 保留，类型改为 UAPI `__u32` |
 | `uint32_t flags` | `__u16 flags` | 类型改为 UAPI `__u16`（16 位足够） |
 | `uint64_t timestamp_ns` | `__u64 timestamp_ns` | 保留，类型改为 UAPI `__u64` |
-| `uint32_t checksum` | — | 移除（CRC32 由传输层处理，不在固定头中） |
-| `uint32_t reserved` | `__u8 reserved[84]` | 扩展为 84 字节保留区，凑齐 128 字节 |
+| `uint32_t checksum` | `__u32 crc32` | 保留校验语义，改为 payload CRC32 字段 |
+| — | `__u64 capability_badge` | 新增 Capability Folding 徽章，位于 offset 40 |
+| `uint32_t reserved` | `__u8 reserved[72]` | 扩展为 72 字节保留区，凑齐 128 字节 |
 
 ### 2.2 开放标准推动路径
 
