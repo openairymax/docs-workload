@@ -25,6 +25,8 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 | L3 结构层 | 关系绑定   | 全连接层（对象）   |
 | L4 模式层 | 抽象规则   | 输出层（场景）    |
 
+> **0.1.21 实现边界**：四层为 MemoryRovol 库的完整设计；生产守护进程 `mem_d` 当前仅提供 L1 原始卷与 L2 特征层检索，`memrpc` 能力位 `l3_structure`/`l4_pattern` 均为 0，L3/L4 接入规划下版本。
+
 ### 2.2 人类记忆系统
 
 神经科学研究表明，人类记忆分为：

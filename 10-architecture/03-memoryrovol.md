@@ -14,6 +14,8 @@ Copyright (c) 2025-2026 SPHARX Ltd. All Rights Reserved.
 
 从 **体系并行** 视角分析，MemoryRovol 是 MCIS 中的 **记忆体 (Memory Body)**，负责智能体经验的存储、组织、检索与进化。其四层架构（L1原始卷→L2特征层→L3结构层→L4模式层）体现了 **渐进式抽象 (Progressive Abstraction)** 的思想，模拟了人类记忆从感官输入到抽象概念的认知过程。
 
+> **0.1.21 生产边界**：记忆守护进程 `mem_d` 当前只消费 L1 原始卷与 L2 特征层（`memrpc` 能力位 `l1_raw=1`、`l2_feature=1`、`l3_structure=0`、`l4_pattern=0`）；L3 结构层与 L4 模式层是 MemoryRovol 库能力（默认构建保留，L3 快照持久化与 L4 规则重排已在库内生效），尚未接入 `mem_d` RPC，生产检索不消费，规划下版本接线。
+
 该系统不仅是 Airymax **认知观维度**（双系统认知理论）的关键支撑，也是 **工程观维度**（层次分解与反馈调节）的经典实践。通过检索-遗忘双向机制形成控制论负反馈回路，确保记忆系统的动态平衡与持续优化，体现了 MCIS 中 **反馈调节 (Feedback Regulation)** 与 **动态平衡 (Dynamic Equilibrium)** 的核心原理。同时，MemoryRovol 与 CoreLoopThree 的紧密集成，实现了认知体、执行体、记忆体三者的有机协同，形成了完整的智能体认知循环。
 
 ### 1.1 设计理念
@@ -120,9 +122,9 @@ MemoryRovol 作为 Airymax 的核心记忆基础设施，与系统中其他关�
 
 ### 与 CoreLoopThree 三层运行时架构的关系
 MemoryRovol 是 CoreLoopThree 记忆层的具体实现：
-- **记忆写入** → CoreLoopThree 行动层的执行结果通过 FFI 接口写入 MemoryRovol L1 原始卷
-- **记忆检索** → CoreLoopThree 认知层通过吸引子网络从 MemoryRovol L2-L4 层检索相关经验
-- **记忆进化** → CoreLoopThree 记忆进化委员会定期触发 MemoryRovol L4 模式层的持久同调分析
+- **记忆写入** → CoreLoopThree 经 memrpc 调用 `mem_d` 写入 L1 原始卷并建 L2 特征索引
+- **记忆检索** → CoreLoopThree 经 memrpc 在 `mem_d` 的 L1/L2 层检索；L3/L4 库能力尚未接入，规划下版本
+- **记忆进化** → MemoryRovol 库内 L3/L4 演化接口保留，当前无生产守护进程调用，规划下版本接线
 
 ### 与 MicroCoreRT 微核心的关系
 MemoryRovol 运行在 MicroCoreRT 微核心提供的资源管理基础设施之上：
