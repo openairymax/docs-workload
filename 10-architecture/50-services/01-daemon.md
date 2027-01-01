@@ -12,27 +12,26 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 
 ## 服务清单
 
-> **注**: 本文档 V7.0 原列 6 个核心服务。经源码审计确认实际存在 **12 个独立服务进程**（TERMINOLOGY.md v3.0 裁决 #4，P4.8.2 补遗新增 hook_d / plugin_d）。0.1.9 M4 整编（18→15）后稳态为 **15 个独立服务进程**：observe_d/info_d 并入 monit_d（可观测域）、plugin_d 并入 tool_d（执行域），新增 maths_d；完整权威清单见 [daemons 仓](../../../agentrt/daemons/README.md)。以下为 0.1.9 稳态清单：
+> **注**: 机制核守护清单以 `agentrt/daemons/CMakeLists.txt` 的 `add_subdirectory(<name>_d)` 为 SSoT，当前为 **14 个**（见下表，由 `daemon-manifest-check.py` 复算校验）。`cupolas_d` 源码位于 `products/cupolas/daemon/`，由装配区挂入、随 supervisor 配置启动，不计入机制核 14 个；`notify_d` 同时承载 `hook.sock` 第二 listener 的 `hook.*` 方法面（原独立 hook_d 已于 0.1.19 并入）。完整说明见 [daemons 仓](../../../agentrt/daemons/README.md)。
 
 | 服务 | 端口 (TCP) | Unix Socket | 功能 |
 |------|-----------|-------------|------|
-| **gateway_d** | HTTP:8080 | $AIRY_HOME/run/gateway.sock | 统一入口网关，HTTP/WebSocket/Stdio → JSON-RPC 转换 |
+| **gateway_d** | HTTP:2027 / WS:2028（`AIRY_PORT_GATEWAY_HTTP/WS`） | $AIRY_HOME/run/gateway.sock | 统一入口网关，HTTP/WebSocket/Stdio → JSON-RPC 转换 |
 | **llm_d** | — | $AIRY_HOME/run/llm.sock | 大语言模型推理服务，支持 OpenAI/Anthropic/Google/DeepSeek/本地模型 |
-| **think_d** | — | $AIRY_HOME/run/think.sock | 双思考（Dual Think）服务：t2 慢思考 + t1-f 快思考 + t1-p 领域思考，GCCP 与 GRAD 裁决 |
-| **agent_d** | — | $AIRY_HOME/run/agent.sock | Agent 执行体调度：spawn/invoke/reap，Python/Rust 双语言 runner |
 | **tool_d** | — | $AIRY_HOME/run/tool.sock | 工具注册、发现、执行管理，沙箱执行、超时控制、权限验证（ACL 最小权限）；（0.1.9 M4 吸收 plugin 执行域：dlopen 插件加载/状态机/权限校验，plugin_* 方法注册于 tool 命名空间） |
-| **market_d** | — | $AIRY_HOME/run/market.sock | Agent/Skill 应用市场，注册、搜索、安装、版本管理 |
+| **monit_d** | HTTP:9091 `/metrics`；可选 TCP RPC:9090（`--tcp`） | $AIRY_HOME/run/monit.sock | 可观测域服务（0.1.9 M4 吸收 observe/info）：Prometheus /metrics、指标采集、系统信息查询、告警 |
 | **sched_d** | — | $AIRY_HOME/run/sched.sock | 智能任务调度与负载均衡，轮询、加权、优先级队列、ML 调度 |
-| **monit_d** | HTTP:9090 | $AIRY_HOME/run/monit.sock | 可观测域服务（0.1.9 M4 吸收 observe/info）：Prometheus /metrics、指标采集、系统信息查询、告警（OpenTelemetry 兼容） |
+| **market_d** | — | $AIRY_HOME/run/market.sock | Agent/Skill 应用市场，注册、搜索、安装、版本管理 |
 | **channel_d** | — | $AIRY_HOME/run/channel.sock | 通道服务，跨组件通信通道管理 |
-| **notify_d** | — | $AIRY_HOME/run/notify.sock | 通知服务，事件通知与消息推送 |
-| **cupolas_d** | — | $AIRY_HOME/run/cupolas.sock | 安全穹顶服务（PDP：策略裁定/版本/回滚；LLM/工具/信息安全隔离与护栏） |
+| **notify_d** | — | $AIRY_HOME/run/notify.sock；hook.sock（`AIRY_PORT_HOOK`=2042） | 通知服务，事件通知与消息推送；同时托管 `hook.*` 方法面（Hook 挂点拦截） |
 | **mem_d** | — | $AIRY_HOME/run/mem.sock | 记忆服务：记录 CRUD + 向量检索（mem.jsonl 持久化） |
+| **agent_d** | — | $AIRY_HOME/run/agent.sock | Agent 执行体调度：spawn/invoke/reap，Python/Rust 双语言 runner |
 | **a2a_d** | — | $AIRY_HOME/run/a2a.sock | Agent-to-Agent 协作协议服务 |
-| **hook_d** | — | $AIRY_HOME/run/hook.sock | Hook 挂点 IPC 适配壳（M3 拆库后仅链 `airy_coreloop_hooks`，不再链认知引擎）：hook.* 方法面转发至 atoms/coreloopthree/src/hook/ 的拦截机制；8 种 Hook 类型、优先级与聚合决策实现均在核心库 |
+| **think_d** | — | $AIRY_HOME/run/think.sock | 双思考（Dual Think）服务：t2 慢思考 + t1-f 快思考 + t1-p 领域思考，GCCP 与 GRAD 裁决 |
 | **maths_d** | — | $AIRY_HOME/run/maths.sock | 数学引擎：纯 C 递归下降数值求值 + 可选 Python 符号后端（solve/求导/积分/矩阵等） |
+| **supervisor_d** | — | —（无监听端点，声明驱动进程监管者） | 唯一启动路径：按声明拉起/健康检查/优雅停止机制核与产品守护进程 |
 
-> **注**：Unix socket 路径统一为 `$AIRY_HOME/run/<ns>.sock`（`$AIRY_HOME` 解析见下节"运行时根目录布局"）。
+> **注**：Unix socket 路径统一为 `$AIRY_HOME/run/<ns>.sock`（`$AIRY_HOME` 解析见下节"运行时根目录布局"）。`cupolas_d`（`products/cupolas/daemon/`）作为产品策略守护由装配区挂入并随 supervisor 配置启动，其 `$AIRY_HOME/run/cupolas.sock` 提供 PDP 策略裁定/版本/回滚与安全护栏。
 
 ---
 
@@ -42,19 +41,17 @@ Airymax Daemon 模块是用户空间用户态服务集合，负责提供 MicroCo
 
 ```
 $AIRY_HOME/
-├── bin/        # 可执行文件：15 个 *_d daemon、airy_cli、agentrt-tui、airymaxrt
+├── bin/        # 可执行文件：14 个机制核 *_d daemon、cupolas_d（产品壳）、airy_cli、agentrt-tui、airymaxrt
 ├── lib/        # 静态库与运行模块（agentrt/airymax_agents/markets/openlab/cmake）
 ├── include/    # 安装头文件（agentrt/agentos/airymax/cupolas）
 ├── share/      # 文档与许可证
 ├── scripts/    # 运维脚本（install.sh 等）
 ├── config/     # 配置：model.yaml、secrets.env、install.env、permission_rules.yaml、agentrt.yaml
-├── run/        # 运行时易失数据：Unix socket ×15 + pid 文件（可安全删除，重启重建）
+├── run/        # 运行时易失数据：各 daemon Unix socket + pid 文件（可安全删除，重启重建）
 ├── logs/       # 全部日志：<ns>_d.log、agent_<id>.log、airy_cli.log、airymaxrt.log、agentrt-tui.log
 ├── data/       # 持久化数据（唯一真相源）：
 │   ├── agentrt/
 │   │   ├── memory/        # 记忆记录 mem.jsonl（mem_d）
-│   │   ├── hall/          # 任务大厅事件流 <tenant>/<task>/<cat>/events.json
-│   │   ├── state/         # 任务看板状态 work_hall_state.json（work_hall 写入 / gateway hall.board 读取）
 │   │   ├── heapstore/     # 运行时数据存储层根（heapstore 内核/服务/注册/追踪/日志）
 │   │   ├── roadmap/       # 蓝图调度 L2 语义缓存 l2_semantic_cache.json
 │   │   ├── cli/           # CLI/TUI 命令历史
@@ -67,9 +64,9 @@ $AIRY_HOME/
 设计原则：
 
 1. **run/ 仅存易失数据**——socket 与 pid 文件；任何持久化内容（日志、记忆、状态、缓存）不得落入 run/。
-2. **data/agentrt/ 是全模块持久化唯一真相源**——heapstore（`data/agentrt/heapstore`）、记忆（`data/agentrt/memory`）、任务大厅（`data/agentrt/hall` + `data/agentrt/state`）、蓝图缓存（`data/agentrt/roadmap`）、工作区（`data/agentrt/workspaces`）、CLI 历史（`data/agentrt/cli`）全部收敛于此。
+2. **data/agentrt/ 是全模块持久化唯一真相源**——heapstore（`data/agentrt/heapstore`）、记忆（`data/agentrt/memory`）、蓝图缓存（`data/agentrt/roadmap`）、工作区（`data/agentrt/workspaces`）、CLI 历史（`data/agentrt/cli`）全部收敛于此。
 3. **禁止硬编码 `/tmp/agentrt` 或 TMPDIR 兜底**——旧实现中 CLI 历史、agent 日志、mem.jsonl、heapstore 日志曾回落 `/tmp`，已全部收敛到 `$AIRY_HOME`（2026-08-19）。
-4. **同一路径只存在一个真相源**——work_hall_state.json 由 `work_hall_persist.c` 写入 `data/agentrt/state/`，gateway 的 `hall.board` 从同一路径读取；heapstore 日志随 `AIRY_HEAPSTORE_ROOT` 收敛于 `data/agentrt/heapstore/logs`。
+4. **同一路径只存在一个真相源**——heapstore 日志随 `AIRY_HEAPSTORE_ROOT` 收敛于 `data/agentrt/heapstore/logs`。
 
 ---
 
@@ -87,7 +84,7 @@ $AIRY_HOME/
 | svc_logger.h/c | 统一日志接口 | 100% |
 | platform.h | 跨平台抽象层 | 100% |
 
-> **注（历史快照，P4.8.2）**: 早期 hook_d / plugin_d 仅完成 IPC Bus 通道引导（`daemon_bootstrap_ipc_start`），未注册具名 JSON-RPC 方法处理器，故公共库使用率按当时 12 daemon 口径计为 8/12。0.1.9 M3/M4 后 hook_d 已注册 hook.* 方法面（gateway cap registry 白名单为凭），plugin.* 方法面并入 tool_d 以 `plugin_*` 注册；比率栏为历史口径，不再反映 15 daemon 稳态。
+> **注（历史快照，P4.8.2）**: 早期 hook_d / plugin_d 仅完成 IPC Bus 通道引导（`daemon_bootstrap_ipc_start`），未注册具名 JSON-RPC 方法处理器，故公共库使用率按当时 12 daemon 口径计为 8/12。0.1.9 M3/M4 后 hook.* 方法面并入 notify_d 第二 listener、plugin.* 方法面并入 tool_d 以 `plugin_*` 注册；比率栏为历史口径，不再反映当前 14 个机制核 daemon 稳态。
 
 ---
 
