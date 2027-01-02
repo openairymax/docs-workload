@@ -753,6 +753,40 @@ int main() {
 
 ---
 
+## 📊 观测端点响应契约（/health 与 /metrics）
+
+Python、Go、Rust、TypeScript 四个 SDK 的 `health()` 与 `metrics()` 共用下表；字段名与网关真实响应逐字节一致，缺字段或类型不符一律判为协议错误（`InvalidResponse` / `INVALID_RESPONSE` / `CodeInvalidResponse`），不得以零值或 `unknown` 伪造。
+
+| 端点 | 字段路径 | 类型 | 必填 | 说明 |
+|------|----------|------|------|------|
+| `/health` | `status` | string | 是 | `healthy` 或 `degraded` |
+| `/health` | `healthy` | bool | 是 | 健康布尔判定 |
+| `/health` | `service` | string | 是 | 固定为 `gateway` |
+| `/health` | `version` | string | 是 | 版本号 |
+| `/health` | `build` | string | 是 | 构建标识 |
+| `/health` | `epoch` | number | 是 | 服务启动 epoch 秒，整数 |
+| `/health` | `detail` | string | 是 | 健康详情 |
+| `/metrics` | `status` | string | 是 | `operational` 或 `degraded` |
+| `/metrics` | `uptime_seconds` | number | 是 | 运行秒数，整数 |
+| `/metrics` | `runtime.total_tasks` | number | 是 | 任务总数 |
+| `/metrics` | `runtime.active_tasks` | number | 是 | 活跃任务数 |
+| `/metrics` | `runtime.queued_tasks` | number | 是 | 排队任务数 |
+| `/metrics` | `runtime.active_sessions` | number | 是 | 活跃会话数 |
+| `/metrics` | `runtime.registered_agents` | number | 是 | 注册 Agent 数 |
+| `/metrics` | `runtime.memory_records` | number | 是 | 记忆记录数 |
+| `/metrics` | `runtime.sched_available` | bool | 是 | 调度域是否可用 |
+| `/metrics` | `runtime.mem_available` | bool | 是 | 记忆域是否可用 |
+| `/metrics` | `evolution.available` | bool | 是 | 演化回路是否可用 |
+| `/metrics` | `evolution.source` | string | 条件 | `available=true` 时必填 |
+| `/metrics` | `evolution.metrics` | object | 条件 | `available=true` 时必填，值为 number |
+| `/metrics` | `evolution.reason` | string | 条件 | `available=false` 时必填 |
+| `/metrics` | `gateway.requests_total` | number | 是 | 网关累计请求数 |
+| `/metrics` | `gateway.requests_failed` | number | 是 | 累计失败数 |
+| `/metrics` | `gateway.bytes_received` | number | 是 | 累计接收字节 |
+| `/metrics` | `gateway.bytes_sent` | number | 是 | 累计发送字节 |
+| `/metrics` | `gateway.avg_time_ms` / `min_time_ms` / `max_time_ms` | number | 否 | 缺省按 0 处理 |
+| `/metrics` | `gateway.current_concurrent` / `peak_concurrent` | number | 否 | 缺省按 0 处理 |
+
 ## 📝 版本历史
 
 | 版本 | 日期 | 变更 |
