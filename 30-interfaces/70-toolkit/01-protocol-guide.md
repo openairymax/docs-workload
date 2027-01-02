@@ -70,7 +70,7 @@
 | A2A 适配器 | `protocols/standards/a2a/` | A2A v0.3 代理间协议 |
 | OpenAI 适配器 | `protocols/integrations/openai/` | OpenAI 企业 API 兼容 |
 | OpenJiuwen 适配器 | `protocols/integrations/openjiuwen/` | 自定义二进制协议，含 CRC32 |
-| **OpenClaw 适配器** | `protocols/integrations/openclaw/` | **离线私有化 AI Agent 平台集成** |
+| **OpenClaw 适配器** | `protocols/integrations`（OpenClaw 子目录） | **离线私有化 AI Agent 平台集成** |
 | **Claude API 适配器** | `protocols/integrations/claude/` | **Anthropic Claude API 集成** |
 | **LangChain 框架适配** | `protocols/frameworks/langchain/` | **LCEL Chain / Agent / Memory / Tool** |
 | **AutoGen 框架适配** | `protocols/frameworks/autogen/` | **多 Agent 对话 / Group Chat / Code Executor** |
@@ -85,7 +85,7 @@
 
 Airymax 内部通信的默认和主要协议。
 
-**端点**: `/jsonrpc`
+**端点**: `/`（兼容别名 `/jsonrpc`）
 **版本**: 2.0
 **Content-Type**: `application/json`
 
@@ -115,9 +115,10 @@ AI 模型上下文管理的标准化协议。
 ```
 
 支持的 MCP 核心方法：
-- `tools/list` — 列出可用工具
-- `tools/call` — 按名称执行工具
-- `initialize` — 会话初始化
+- `initialize` — 会话初始化与能力声明
+- `tools/list` / `tools/call` — 列出与按名称执行工具
+- `resources/list` / `resources/read` — 列出与读取资源
+- `prompts/list` — 列出已注册提示模板
 - `ping` — 健康检查
 
 ### 2.3 A2A (Agent-to-Agent) v0.3
@@ -130,21 +131,19 @@ AI 模型上下文管理的标准化协议。
 
 ```json
 {
-  "type": "task_delegation",
-  "agent_id": "agent-001",
-  "task": {
-    "description": "Analyze data",
-    "input_data": { "source": "database" }
-  },
-  "priority": "high"
+  "jsonrpc": "2.0",
+  "method": "task/delegate",
+  "params": { "type": "task_delegate", "id": "task-001", "message": "分析数据趋势" },
+  "id": 1
 }
 ```
 
-核心 A2A 操作：
-- 代理发现与注册
-- 带协商的任务委托
-- 基于共识的决策
-- 流式进度更新
+核心 A2A JSON-RPC 方法（由网关 A2A 处理器直接处理）：
+- `agent-card/get`（别名 `agent/getAgentCard`）— 获取网关智能体卡
+- `tasks/send` — 提交 A2A 任务
+- `task/delegate` — 按已注册 `type` 派发到任务执行器
+- `task/status` / `task/cancel` — 查询与取消任务
+- `message/send` — 发送代理间消息
 
 ### 2.4 OpenAI API 兼容
 
@@ -165,9 +164,7 @@ AI 模型上下文管理的标准化协议。
 }
 ```
 
-内置模型：
-- `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo` (聊天补全)
-- `text-embedding-ada-002`, `text-embedding-3-small`, `text-embedding-3-large` (向量嵌入)
+模型列表由 `llm_d` 的已加载提供方配置决定，`GET /v1/models` 返回当前可用模型；网关不内置固定模型清单。
 
 ### 2.5 OpenJiuwen (自定义二进制)
 
@@ -191,81 +188,11 @@ AI 模型上下文管理的标准化协议。
 
 ### 2.6 OpenClaw (离线 AI Agent 平台)
 
-OpenClaw 是离线私有化部署的 AI Agent 平台，支持多模态交互与集群协作。
-
-**端点**: `/openclaw`
-**版本**: 1.0
-**特性**: 4种运行模式 / 5级安全等级 / 6种模态
-
-```json
-{
-  "agent_id": "agent-001",
-  "action": "send_message",
-  "session_id": "sess-abc123",
-  "payload": {
-    "content": "分析数据趋势",
-    "modality": "text",
-    "priority": "normal"
-  },
-  "security_level": 3,
-  "cluster_mode": "standalone"
-}
-```
-
-核心 OpenClaw 能力：
-- **Agent 生命周期**: 注册 → 发现 → 注销 + 心跳保活
-- **会话管理**: 创建/关闭会话，消息收发
-- **任务委派**: 带超时和优先级的任务分发
-- **集群模式**: standalone / clustered / hybrid / embedded
-- **安全分级**: L0(开放) → L4(最高机密)，5级权限控制
-- **多模态**: 文本 / 图像 / 音频 / 视频 / 文件 / 代码
+`protocols/integrations` 下提供 OpenClaw 报文适配器，但网关当前不暴露独立的 OpenClaw HTTP 入口，也不对 OpenClaw 报文做端到端路由。OpenClaw 客户端接入网关时应使用 JSON-RPC 2.0 入口（`POST /`）或 A2A 入口（`POST /a2a`），不要在网关配置中声明独立 OpenClaw 端点。
 
 ### 2.7 Claude API (Anthropic)
 
-Anthropic Claude 大语言模型 API 集成，支持 Extended Thinking 和 Tool Use。
-
-**端点**: `/v1/messages`
-**版本**: 1.0
-**Content-Type**: `application/json`
-
-```json
-{
-  "model": "claude-sonnet-4-20250514",
-  "max_tokens": 4096,
-  "messages": [
-    { "role": "user", "content": "解释 MCIS" }
-  ],
-  "tools": [
-    {
-      "name": "web_search",
-      "description": "搜索互联网信息",
-      "input_schema": {
-        "type": "object",
-        "properties": { "query": { "type": "string" } }
-      }
-    }
-  ]
-}
-```
-
-内置模型支持：
-
-| 模型 | 类型 | 最大上下文 | 特性 |
-|------|------|-----------|------|
-| `claude-opus-4` | 超旗舰 | 200K | 最强推理能力 |
-| `claude-sonnet-4` | 旗舰 | 200K | 高性能平衡 |
-| `claude-haiku-4` | 轻量 | 200K | 低延迟快速响应 |
-| `claude-3.5-sonnet` | 前代旗舰 | 200K | Extended Thinking |
-| `claude-3.5-haiku` | 前代轻量 | 200K | 快速工具调用 |
-| `claude-3-opus` | 经典旗舰 | 200K | 复杂推理 |
-
-核心 Claude 能力：
-- **Messages API**: 完整的对话接口（同步+流式）
-- **Tool Use**: 结构化工具调用与结果回传
-- **Extended Thinking**: 深度思考模式（思维链输出）
-- **Vision**: 图像理解与分析
-- **Token 计数**: 精确的 token 用量统计
-- **Prompt Caching**: 提示词缓存优化成本
+网关当前不实现 Anthropic Messages 原生端点，也不对 Anthropic SDK 做原生报文转换。Claude 模型应通过网关的 OpenAI 兼容入口 `POST /v1/chat/completions` 访问：请求体按 OpenAI 格式提交，模型名由 `llm_d` 的提供方配置决定，`GET /v1/models` 返回当前可用模型。
 
 ---
 
@@ -292,7 +219,7 @@ Anthropic Claude 大语言模型 API 集成，支持 Extended Thinking 和 Tool 
 
 ### 3.2 SDK 层协议探测
 
-SDK 的 `detect_protocol()` 不读取报文体，而是向网关的 `GET /api/v1/protocols` 发起探测，据此在 JSON-RPC / MCP / A2A / OpenAI 四种协议中判定，起始置信度同样为 50.0：响应 `Content-Type` 含 `json` 时 +20.0；响应体命中 MCP 或 A2A 特征 +30.0、命中 OpenAI 特征 +25.0、命中 JSON-RPC 特征 +40.0，上限截断为 100.0。SDK 层不识别 OpenJiuwen / OpenClaw / Claude——这三种协议的判定只在系统协议网关层进行。
+SDK 的 `detect_protocol()` 不读取报文体，也不依赖协议注册表端点；它以网关 `GET /health` 是否可达作为唯一判据：可达即判定为 JSON-RPC 2.0、置信度 100，不可达则置信度为 0。SDK 层当前只实现 JSON-RPC 2.0 传输；MCP、A2A 与 OpenAI 兼容入口由网关按 URL 路径与报文体检测，SDK 层不识别 OpenJiuwen / OpenClaw / Claude。
 
 ```python
 import asyncio
@@ -738,7 +665,7 @@ const chat = await openaiClient.sendRequest('chat.completions', {
 ```
 
 传入 `params` 中的 `model`、`messages`、`temperature`、`maxTokens` 会被装配为 OpenAI 请求体；
-MCP/A2A 客户端则在请求体中标注 `protocol` 与 `method`，由此走 `/api/v1/invoke` 而非 `/rpc`。
+MCP 与 A2A 请求分别直连网关 `POST /mcp` 与 `POST /a2a` 入口；网关按 URL 路径与报文体自动检测协议，不存在额外的统一调用端点。
 
 #### 完整 API 参考
 
@@ -1386,7 +1313,7 @@ mgr->load_extension(mgr, "myproto", config_json);
 
 所有协议通过统一流式 API 支持流式响应：
 
-- **JSON-RPC**: 通过 `/jsonrpc/stream` 的 Server-Sent Events (SSE)
+- **JSON-RPC**: 一元请求走 `POST /`；流式事件走 `POST /api/v1/agent/run/stream` 的 Server-Sent Events (SSE)
 - **MCP**: 带增量内容的 `notifications/message`
 - **A2A**: 基于阶段的进度回调
 - **OpenAI**: 原生 SSE 流式响应 (`stream: true`)

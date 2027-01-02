@@ -10,7 +10,7 @@
 ### 1.1 SDK 未对齐 OpenAI API 风格（CONFIRMED）
 - 四个 SDK（Rust/Python/Go/TypeScript）全部采用 Manager 模式封装自定义 RESTful 路径
 - 仅暴露 `TaskManager`/`MemoryManager`/`SessionManager`/`SkillManager`
-- 无 OpenAI 风格的嵌套资源 API（`/v1/chat/completions`、`/v1/responses`、`/v1/embeddings`）
+- 无 OpenAI 风格的嵌套资源 API（网关注册的 OpenAI 兼容入口只有 `/v1/chat/completions` 与 `/v1/embeddings`）
 
 ### 1.2 SDK 缺失 Cognition/Safety/Tool 显式覆盖（CONFIRMED）
 - 0/4 SDK 覆盖 Cognition/Safety/Tool 三类显式客户端
@@ -22,18 +22,17 @@
 
 **Manager 层（保留）**: 现有 `TaskManager`/`MemoryManager`/`SessionManager`/`SkillManager` 保持兼容
 
-**嵌套资源 API 层（新增）**: 对齐 OpenAI 风格
+**显式能力面（新增）**: 通过网关已注册的 JSON-RPC 方法与 OpenAI 兼容入口提供，不新增 REST 资源路径
 
-| 资源 | 路径 | 方法 | 描述 |
-|------|------|------|------|
-| Cognition | `/v1/cognition/process` | POST | 触发认知循环 |
-| Cognition | `/v1/cognition/tasks/{id}` | GET | 查询认知任务状态 |
-| Safety | `/v1/safety/check` | POST | 提交安全审批 |
-| Safety | `/v1/safety/approvals/{id}` | GET | 查询审批结果 |
-| Tool | `/v1/tools/execute` | POST | 执行工具 |
-| Tool | `/v1/tools/{name}` | GET | 查询工具元数据 |
-| Chat | `/v1/chat/completions` | POST | OpenAI 兼容入口 |
-| Embeddings | `/v1/embeddings` | POST | OpenAI 兼容入口 |
+| 资源 | JSON-RPC 方法 / 入口 | 描述 |
+|------|----------------------|------|
+| Cognition | `think.process` | 触发认知循环 |
+| Cognition 状态 | `sched.query` | 查询任务状态 |
+| Safety | `cupolas.check_permission` | 提交安全权限检查 |
+| Safety 审批 | `tool.pending` / `tool.approve` | 查询与批准工具调用 |
+| Tool | `tool.execute_tool` / `tool.get_tool` | 执行工具与查询元数据 |
+| Chat | POST `/v1/chat/completions` | OpenAI 兼容入口 |
+| Embeddings | POST `/v1/embeddings` | OpenAI 兼容入口 |
 
 ### 2.2 显式客户端覆盖
 
