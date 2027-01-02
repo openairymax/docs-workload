@@ -235,7 +235,7 @@ MCP 是专为 LLM 工具集成设计的协议，Airymax 网关作为 MCP Server 
 | `tools/list` | 网关 MCP server 原生 | 返回已注册工具清单 |
 | `tools/call` | 网关 MCP server 原生 | 转发至工具执行域 |
 | `resources/list` | 网关 MCP server 原生 | 返回可用资源 |
-| `prompts/list` | 网关 MCP server 原生 | 返回提示模板 |
+| `prompts/list` | 网关 MCP server 原生 | 返回已注册提示模板（未注册时为空列表） |
 
 ### 3.6 Claude Desktop 集成配置
 
@@ -263,18 +263,17 @@ MCP 是专为 LLM 工具集成设计的协议，Airymax 网关作为 MCP Server 
 
 A2A 协议支持智能体之间的发现、协商与任务委派，是构建多智能体协作系统的基础。
 
-### 4.2 智能体发现
+### 4.2 智能体卡获取
+
+`agent-card/get`、`agent/getAgentCard`（或路径 `/a2a/agent-card`）返回网关自身
+的智能体卡；跨智能体发现经 JSON-RPC 业务方法 `a2a.discover_agents` 完成。
 
 ```json
 // 请求
 {
   "jsonrpc": "2.0",
-  "method": "agent/discover",
-  "params": {
-    "capability": "code-generation",
-    "framework": "agent",
-    "status": "active"
-  },
+  "method": "agent-card/get",
+  "params": {},
   "id": 1
 }
 
@@ -282,16 +281,18 @@ A2A 协议支持智能体之间的发现、协商与任务委派，是构建多�
 {
   "jsonrpc": "2.0",
   "result": {
-    "agents": [
-      {
-        "id": "ag_code_gen_01",
-        "name": "Code Generator",
-        "capabilities": ["code-generation", "code-review"],
-        "framework": "agent",
-        "status": "active",
-        "endpoint": "ipc://agent.code_gen"
-      }
-    ]
+    "name": "agentrt-gateway",
+    "version": "0.1.21",
+    "url": "http://127.0.0.1:2027",
+    "capabilities": {
+      "taskExecution": true,
+      "streaming": false,
+      "pushNotifications": false,
+      "negotiation": false,
+      "multiTurn": true,
+      "stateTransition": false
+    },
+    "protocolVersion": "0.3.0"
   },
   "id": 1
 }
@@ -299,53 +300,46 @@ A2A 协议支持智能体之间的发现、协商与任务委派，是构建多�
 
 ### 4.3 任务委派
 
+`tasks/send`、`task/delegate`（或路径 `/a2a/task`）按请求体 `type` 查表调用已注册
+任务类型执行器，`message` 作为输入原样传入；未注册类型返回 `-32601`。
+
 ```json
 // 请求
 {
   "jsonrpc": "2.0",
   "method": "task/delegate",
-  "params": {
-    "target_agent_id": "ag_code_gen_01",
-    "task": {
-      "type": "code-generation",
-      "description": "Generate a Python REST API",
-      "params": {
-        "language": "python",
-        "framework": "fastapi",
-        "endpoints": ["/users", "/items"]
-      }
-    },
-    "priority": "normal",
-    "timeout_ms": 30000
-  },
-  "id": 2
+  "type": "coding",
+  "id": "tsk_abc123",
+  "message": {
+    "description": "Generate a Python REST API",
+    "language": "python"
+  }
 }
+```
 
 // 响应
 {
   "jsonrpc": "2.0",
   "result": {
-    "task_id": "tsk_abc123",
-    "status": "accepted",
-    "estimated_duration_ms": 15000
-  },
-  "id": 2
+    "status": "completed",
+    "output": {"summary": "done"}
+  }
 }
 ```
 
 ### 4.4 A2A → JSON-RPC 映射
 
-| A2A 方法 | JSON-RPC 方法 | 说明 |
-|----------|--------------|------|
-| `agent/discover` | `a2a.discover_agents` | 发现映射为智能体发现 |
-| `task/delegate` | `a2a.create_task` | 委派映射为任务创建 |
-| `task/status` | `a2a.get_task` | 状态查询映射为任务读取 |
-| `agent/capability` | `agent.list` | 能力查询映射为智能体列表 |
+| 入口方法 | 处理位置 | 说明 |
+|----------|---------|------|
+| `agent-card/get`、`agent/getAgentCard` | A2A 处理器原生 | 返回网关智能体卡 |
+| `tasks/send`、`task/delegate` | A2A 处理器原生 | 按 `type` 查注册表执行任务 |
+| `a2a.discover_agents` | JSON-RPC 业务分发 | 发现注册的智能体（直接以 JSON-RPC 方法调用） |
+| `a2a.create_task`、`a2a.get_task`、`a2a.cancel_task` | JSON-RPC 业务分发 | 任务记录增查改（经 `a2a_d`） |
 
 ### 4.5 多智能体协作模式
 
 ```
-┌──────────┐    A2A discover    ┌──────────┐
+┌──────────┐    A2A card        ┌──────────┐
 │  Agent A │ ──────────────────► │  Agent B │
 │ (协调者)  │ ◄────────────────── │ (执行者)  │
 └──────────┘    A2A delegate     └──────────┘
@@ -457,8 +451,8 @@ curl -X POST http://localhost:2027/v1/chat/completions \
 | 2 | URL路径包含 `/mcp` | MCP |
 | 3 | URL路径包含 `/a2a` | A2A |
 | 4 | 请求体包含 `jsonrpc: "2.0"` | JSON-RPC |
-| 5 | 请求体包含 `method: "tools/*"` | MCP (回退) |
-| 6 | 请求体包含 `method: "agent/*"` | A2A (回退) |
+| 5 | 请求体 `method` 以 `tools/` `resources/` `prompts/` 开头 | MCP (回退) |
+| 6 | 请求体 `method` 以 `tasks/` `task/` `message/` 开头 | A2A (回退) |
 
 ### 6.2 统一接入点
 
